@@ -47,7 +47,7 @@ async function feed(name) {
   events = [];
   return createReferenceFeed({
     realtime: { broadcast: (e) => events.push(e) },
-    latitude: 8.5, longitude: 124.6, name,
+    latitude: 10, longitude: 120, name,
     airQualityUrl: `${base}/v1/air-quality`, weatherUrl: `${base}/v1/forecast`, intervalMs: 60000,
   });
 }

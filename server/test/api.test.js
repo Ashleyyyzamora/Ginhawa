@@ -135,7 +135,7 @@ test('stations add themselves; viewing is public; the team manages with a passco
   const ingest = await api('/ingest', {
     method: 'POST',
     deviceKey: apiKey,
-    body: { pm1: 30, pm25: 60, pm10: 80, voc_index: 120, nox_index: 3, latitude: 8.4772, longitude: 124.6459 },
+    body: { pm1: 30, pm25: 60, pm10: 80, voc_index: 120, nox_index: 3, latitude: 10.0772, longitude: 120.0459 },
   });
   assert.equal(ingest.status, 201);
   assert.equal(ingest.body.status.aqi, 154);
@@ -181,7 +181,7 @@ test('stations add themselves; viewing is public; the team manages with a passco
   const second = await enroll('0011223344AA');
   const key2 = second.body.apiKey;
   const renamed2 = nextMessage(ws, 'device_updated');
-  await api('/ingest', { method: 'POST', deviceKey: key2, body: { pm25: 5, latitude: 8.4773, longitude: 124.646 } });
+  await api('/ingest', { method: 'POST', deviceKey: key2, body: { pm25: 5, latitude: 10.0773, longitude: 120.046 } });
   assert.equal((await renamed2).device.name, 'Barangay Carmen 2');
 
   // The team renames a station: the typed name sticks even when GPS reports again
@@ -247,7 +247,7 @@ test('duty-cycled PM is carried forward; battery, network and GPS are stored', o
     body: {
       readings: [
         at(0, { pm1: 20, pm25: 40, pm4: 44, pm10: 50, battery_voltage: 3.31, battery_current: -0.12, network: 'wifi' }),
-        at(1, { battery_voltage: 3.3, battery_current: 0.8, network: 'lte', latitude: 8.4822, longitude: 124.6472 }),
+        at(1, { battery_voltage: 3.3, battery_current: 0.8, network: 'lte', latitude: 10.0822, longitude: 120.0472 }),
       ],
     },
   });
@@ -258,7 +258,7 @@ test('duty-cycled PM is carried forward; battery, network and GPS are stored', o
   assert.equal(new Date(latest.pm_recorded_at).getTime(), t0);
   assert.equal(latest.battery_voltage, 3.3);
   assert.equal(latest.network, 'lte');
-  assert.equal(body.device.latitude, 8.4822);
+  assert.equal(body.device.latitude, 10.0822);
   assert.equal(body.device.name, 'Telemetry');
   assert.ok(body.device.location_updated_at);
   assert.equal(body.device.online, true);
@@ -278,7 +278,7 @@ test('duty-cycled PM is carried forward; battery, network and GPS are stored', o
   assert.equal(agg.body.points.find((p) => p.pm25 != null).pm25, 40);
 
   // Manual location override by the team.
-  const patched = await api(`/devices/${id}`, { method: 'PATCH', token, body: { latitude: 8.48, longitude: 124.65 } });
-  assert.equal(patched.body.device.longitude, 124.65);
-  assert.equal((await api(`/devices/${id}`, { method: 'PATCH', token, body: { latitude: 8.48 } })).status, 400);
+  const patched = await api(`/devices/${id}`, { method: 'PATCH', token, body: { latitude: 10.08, longitude: 120.05 } });
+  assert.equal(patched.body.device.longitude, 120.05);
+  assert.equal((await api(`/devices/${id}`, { method: 'PATCH', token, body: { latitude: 10.08 } })).status, 400);
 });

@@ -177,38 +177,55 @@ pre { background: var(--surface-2); padding: 12px; border-radius: 10px; overflow
 
 /* ---------- Shell ---------- */
 .shell { min-height: 100dvh; }
-.shell::before, .shell::after { content: ''; position: fixed; z-index: -1; pointer-events: none; }
-.shell::before {
-  /* a little wider than the screen so the slow drift never shows an edge */
-  inset: 0 -12% auto; height: min(75vh, 640px); transform-origin: 50% 0;
-  background: radial-gradient(110% 80% at 50% -12%,
-    color-mix(in srgb, var(--air) var(--glow), transparent) 0%,
-    color-mix(in srgb, var(--air) calc(var(--glow) * 0.35), transparent) 45%,
-    transparent 78%);
-}
+/* Faint topographic lines (still), drawn over the aurora and air-flow layers. */
 .shell::after {
-  inset: -40px; background: var(--text); opacity: var(--topo);
+  content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: var(--text); opacity: var(--topo);
   -webkit-mask: url('./assets/topo.svg') center top / cover no-repeat;
   mask: url('./assets/topo.svg') center top / cover no-repeat;
 }
+
 /*
- * Gentle motion: the glow "breathes" and drifts, the map lines drift slowly. Only transform and
- * opacity change, which the phone's graphics chip moves without redrawing the page, so it stays
- * light. Turned off for "reduce motion" (see the end of this file) and on weak phones (.lite).
+ * Aurora (see Backdrop.jsx): three soft blobs circling at different speeds, so the colours keep
+ * mixing. Only transform animates, which the graphics chip moves without redrawing the page.
+ * "Reduce motion" (end of this file) and weak phones (.lite) get them standing still.
  */
-.shell::before { animation: glow-breathe 14s ease-in-out infinite alternate; will-change: transform, opacity; }
-.shell::after { animation: topo-drift 40s ease-in-out infinite alternate; will-change: transform; }
-@keyframes glow-breathe {
-  0% { transform: translate3d(-5%, 0, 0) scale(1); opacity: 0.8; }
-  50% { transform: translate3d(2%, 3%, 0) scale(1.1); opacity: 1; }
-  100% { transform: translate3d(6%, -1%, 0) scale(1.04); opacity: 0.88; }
+.backdrop { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.blob { position: absolute; border-radius: 50%; aspect-ratio: 1; will-change: transform; }
+.blob-1 {
+  width: min(120vw, 640px); top: -34vh; left: -30vw;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--air) var(--glow), transparent), transparent);
+  animation: aurora-1 21s ease-in-out infinite;
 }
-@keyframes topo-drift {
-  from { transform: translate3d(-14px, -12px, 0); }
-  to { transform: translate3d(14px, 16px, 0); }
+.blob-2 {
+  width: min(110vw, 600px); top: -30vh; right: -34vw;
+  background: radial-gradient(closest-side, color-mix(in srgb, color-mix(in srgb, var(--air) 55%, var(--brand)) calc(var(--glow) * 0.9), transparent), transparent);
+  animation: aurora-2 26s ease-in-out infinite;
 }
-/* Weak phones (see motion.js): still background, solid bars (blur costs the most on them). */
-:root.lite .shell::before, :root.lite .shell::after { animation: none; will-change: auto; }
+.blob-3 {
+  width: min(85vw, 460px); top: -8vh; left: 8vw;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--brand) calc(var(--glow) * 0.55), transparent), transparent);
+  animation: aurora-3 31s ease-in-out infinite;
+}
+@keyframes aurora-1 {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  33% { transform: translate3d(38vw, 10vh, 0) scale(1.15); }
+  66% { transform: translate3d(14vw, -4vh, 0) scale(0.9); }
+}
+@keyframes aurora-2 {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1.05); }
+  40% { transform: translate3d(-40vw, 12vh, 0) scale(0.9); }
+  75% { transform: translate3d(-12vw, 3vh, 0) scale(1.2); }
+}
+@keyframes aurora-3 {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(22vw, 16vh, 0) scale(1.3); }
+}
+.airflow { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* Weak phones (see motion.js): still background, no specks, solid bars (blur costs the most on them). */
+:root.lite .blob { animation: none; will-change: auto; }
+:root.lite .airflow { display: none; }
 :root.lite .tabbar, :root.lite .navbar-compact, :root.lite .pill, :root.lite .nav-btn, :root.lite .icon-btn {
   background: var(--surface); backdrop-filter: none; -webkit-backdrop-filter: none;
 }
@@ -250,23 +267,84 @@ pre { background: var(--surface-2); padding: 12px; border-radius: 10px; overflow
 .large-title p { font-size: 0.95rem; }
 .section-label { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-secondary); padding: 4px 4px 0; margin-bottom: -6px; }
 
-/* Tab bar */
-/* Floating glass tab bar (sits above the phone's home indicator) */
+/*
+ * Tab bar: floating "liquid glass" capsule (Apple's 2025 style). Clear, strongly blurred glass,
+ * a bright rim that catches light at the top-left, a soft sheen on the upper half, and a glass
+ * lens that slides (with a little spring) to the selected tab.
+ */
+:root {
+  --lg-fill: rgb(255 255 255 / 0.42);
+  --lg-edge: rgb(255 255 255 / 0.75);
+  --lg-hi: rgb(255 255 255 / 0.95);
+  --lg-lo: rgb(0 0 0 / 0.05);
+  --lg-sheen: rgb(255 255 255 / 0.5);
+  --lg-rim: rgb(255 255 255 / 0.95);
+  --lg-shadow: 0 10px 30px rgb(0 0 0 / 0.12), 0 2px 6px rgb(0 0 0 / 0.06);
+  --lg-lens: color-mix(in srgb, var(--brand) 14%, rgb(255 255 255 / 0.6));
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --lg-fill: rgb(24 27 24 / 0.36);
+    --lg-edge: rgb(255 255 255 / 0.1);
+    --lg-hi: rgb(255 255 255 / 0.22);
+    --lg-lo: rgb(0 0 0 / 0.35);
+    --lg-sheen: rgb(255 255 255 / 0.1);
+    --lg-rim: rgb(255 255 255 / 0.45);
+    --lg-shadow: 0 14px 34px rgb(0 0 0 / 0.5), 0 2px 8px rgb(0 0 0 / 0.3);
+    --lg-lens: color-mix(in srgb, var(--brand) 18%, rgb(255 255 255 / 0.08));
+  }
+}
+:root[data-theme='dark'] {
+  --lg-fill: rgb(24 27 24 / 0.36);
+  --lg-edge: rgb(255 255 255 / 0.1);
+  --lg-hi: rgb(255 255 255 / 0.22);
+  --lg-lo: rgb(0 0 0 / 0.35);
+  --lg-sheen: rgb(255 255 255 / 0.1);
+  --lg-rim: rgb(255 255 255 / 0.45);
+  --lg-shadow: 0 14px 34px rgb(0 0 0 / 0.5), 0 2px 8px rgb(0 0 0 / 0.3);
+  --lg-lens: color-mix(in srgb, var(--brand) 18%, rgb(255 255 255 / 0.08));
+}
 .tabbar {
   position: fixed; bottom: calc(10px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
   width: min(calc(100% - 24px), calc(var(--app-w) - 24px)); z-index: 30;
-  display: grid; gap: 4px; padding: 5px;
-  background: var(--glass); border: 1px solid var(--glass-border); border-radius: 24px; box-shadow: var(--glass-shadow);
-  backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
+  display: grid; gap: 4px; padding: 6px; border-radius: 999px;
+  background: var(--lg-fill);
+  border: 1px solid var(--lg-edge);
+  box-shadow: var(--lg-shadow), inset 0 1px 0 var(--lg-hi), inset 0 -1px 0 var(--lg-lo);
+  backdrop-filter: blur(14px) saturate(200%) brightness(1.04); -webkit-backdrop-filter: blur(14px) saturate(200%) brightness(1.04);
 }
-.tab { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 4px 6px; font-size: 0.7rem; font-weight: 500; color: var(--text-secondary); border-radius: 19px; transition: background 0.2s ease; }
-.tab.active { color: var(--brand); font-weight: 700; background: color-mix(in srgb, var(--brand) 14%, transparent); }
+/* sheen: light falling on the curved top of the glass */
+.tabbar::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(180deg, var(--lg-sheen) 0%, transparent 55%);
+}
+/* rim: a thin edge, brightest at the top-left and bottom-right like light passing through glass */
+.tabbar::after {
+  content: ''; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(135deg, var(--lg-rim), transparent 30%, transparent 70%, color-mix(in srgb, var(--lg-rim) 55%, transparent));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+}
+.tab-lens {
+  position: absolute; top: 6px; bottom: 6px; left: 6px; border-radius: 999px; pointer-events: none;
+  width: calc((100% - 12px - (var(--tabs) - 1) * 4px) / var(--tabs));
+  background: var(--lg-lens);
+  box-shadow: inset 0 1px 0 var(--lg-hi), inset 0 0 0 1px var(--lg-edge), 0 4px 14px rgb(0 0 0 / 0.14);
+  transform: translateX(calc(var(--i) * (100% + 4px)));
+  transition: transform 0.5s cubic-bezier(0.34, 1.45, 0.5, 1), opacity 0.2s ease;
+}
+.tab {
+  position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 7px 4px 6px; font-size: 0.7rem; font-weight: 500; color: var(--text-secondary); border-radius: 999px;
+}
+.tab:active .tab-icon { transform: scale(0.88); }
+.tab.active { color: var(--brand); font-weight: 700; }
 .tab.active .tab-icon svg { stroke-width: 2.4; }
-.tab-icon { position: relative; display: inline-flex; }
+.tab-icon { position: relative; display: inline-flex; transition: transform 0.15s ease; }
 .tab-badge {
   position: absolute; top: -6px; right: -10px; min-width: 18px; height: 18px; padding: 0 5px;
   border-radius: 9px; background: var(--danger); color: var(--danger-ink); font-size: 0.68rem; font-weight: 700;
-  display: grid; place-items: center; border: 2px solid var(--surface);
+  display: grid; place-items: center; box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
 }
 
 .pill {

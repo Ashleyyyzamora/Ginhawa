@@ -66,6 +66,7 @@ export function createReferenceFeed({ realtime, latitude, longitude, name, airQu
       const w = weather.get(t);
       readings.push({
         recorded_at: new Date(t * 1000).toISOString(),
+        source_time: new Date(t * 1000).toISOString(),
         pm25: round(aq.hourly.pm2_5[i]),
         pm10: round(aq.hourly.pm10[i]),
         ...gases(aq.hourly, i),
@@ -78,12 +79,15 @@ export function createReferenceFeed({ realtime, latitude, longitude, name, airQu
 
   async function current() {
     const [aq, wx] = await Promise.all([
-      getJson(`${airQualityUrl}?${where}&current=${AIR}`),
+      getJson(`${airQualityUrl}?${where}&current=${AIR}&timeformat=unixtime`),
       getJson(`${weatherUrl}?${where}&current=temperature_2m,relative_humidity_2m`),
     ]);
     if (aq.current?.pm2_5 == null) throw new Error('Open-Meteo returned no PM2.5 value');
+    // current.time is the start of the forecast hour these values belong to.
+    const hour = Number.isFinite(aq.current.time) ? new Date(aq.current.time * 1000).toISOString() : null;
     return {
       recorded_at: new Date().toISOString(),
+      source_time: hour,
       pm25: round(aq.current.pm2_5),
       pm10: round(aq.current.pm10),
       ...gases(aq.current),

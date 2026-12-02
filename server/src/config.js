@@ -15,6 +15,9 @@ export const config = {
   // A station that has not reported for this long is shown as offline.
   // Stations upload once a minute, so this allows a few missed uploads.
   offlineAfterSeconds: Number(env.OFFLINE_AFTER_SECONDS ?? 300),
+  // How often a sensor station uploads (REPORT_INTERVAL_MS in the firmware). The app shows a
+  // station as "Delayed" once an upload is missed.
+  sensorIntervalSeconds: Number(env.SENSOR_INTERVAL_SECONDS ?? 60),
   // Used for "hour of day" foot-traffic profiles.
   timezone: env.TZ_NAME ?? 'Asia/Manila',
   // Team passcode for managing stations in the app (rename, thresholds, remove). No user accounts.

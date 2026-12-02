@@ -95,10 +95,10 @@ async function evaluateAlerts(db, device, readings) {
 export async function ingestReadings(device, readings, realtime) {
   const result = await withTransaction(async (db) => {
     const { rows: stored } = await db.query(
-      `INSERT INTO readings (device_id, recorded_at, network, ${METRICS.join(', ')})
-       SELECT $1, r.recorded_at, r.network, ${METRICS.map((m) => `r.${m}`).join(', ')}
+      `INSERT INTO readings (device_id, recorded_at, source_time, network, ${METRICS.join(', ')})
+       SELECT $1, r.recorded_at, r.source_time, r.network, ${METRICS.map((m) => `r.${m}`).join(', ')}
        FROM jsonb_to_recordset($2::jsonb) AS r(
-         recorded_at timestamptz, network text, ${METRICS.map((m) => `${m} real`).join(', ')})
+         recorded_at timestamptz, source_time timestamptz, network text, ${METRICS.map((m) => `${m} real`).join(', ')})
        RETURNING *`,
       [device.id, JSON.stringify(readings)],
     );

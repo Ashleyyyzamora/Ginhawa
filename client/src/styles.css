@@ -179,16 +179,38 @@ pre { background: var(--surface-2); padding: 12px; border-radius: 10px; overflow
 .shell { min-height: 100dvh; }
 .shell::before, .shell::after { content: ''; position: fixed; z-index: -1; pointer-events: none; }
 .shell::before {
-  inset: 0 0 auto; height: min(75vh, 640px);
-  background: radial-gradient(125% 80% at 50% -12%,
+  /* a little wider than the screen so the slow drift never shows an edge */
+  inset: 0 -12% auto; height: min(75vh, 640px); transform-origin: 50% 0;
+  background: radial-gradient(110% 80% at 50% -12%,
     color-mix(in srgb, var(--air) var(--glow), transparent) 0%,
     color-mix(in srgb, var(--air) calc(var(--glow) * 0.35), transparent) 45%,
     transparent 78%);
 }
 .shell::after {
-  inset: 0; background: var(--text); opacity: var(--topo);
+  inset: -40px; background: var(--text); opacity: var(--topo);
   -webkit-mask: url('./assets/topo.svg') center top / cover no-repeat;
   mask: url('./assets/topo.svg') center top / cover no-repeat;
+}
+/*
+ * Gentle motion: the glow "breathes" and drifts, the map lines drift slowly. Only transform and
+ * opacity change, which the phone's graphics chip moves without redrawing the page, so it stays
+ * light. Turned off for "reduce motion" (see the end of this file) and on weak phones (.lite).
+ */
+.shell::before { animation: glow-breathe 14s ease-in-out infinite alternate; will-change: transform, opacity; }
+.shell::after { animation: topo-drift 40s ease-in-out infinite alternate; will-change: transform; }
+@keyframes glow-breathe {
+  0% { transform: translate3d(-5%, 0, 0) scale(1); opacity: 0.8; }
+  50% { transform: translate3d(2%, 3%, 0) scale(1.1); opacity: 1; }
+  100% { transform: translate3d(6%, -1%, 0) scale(1.04); opacity: 0.88; }
+}
+@keyframes topo-drift {
+  from { transform: translate3d(-14px, -12px, 0); }
+  to { transform: translate3d(14px, 16px, 0); }
+}
+/* Weak phones (see motion.js): still background, solid bars (blur costs the most on them). */
+:root.lite .shell::before, :root.lite .shell::after { animation: none; will-change: auto; }
+:root.lite .tabbar, :root.lite .navbar-compact, :root.lite .pill, :root.lite .nav-btn, :root.lite .icon-btn {
+  background: var(--surface); backdrop-filter: none; -webkit-backdrop-filter: none;
 }
 /* The app keeps its phone layout on every screen: a centered column the width of a large phone. */
 :root { --app-w: 480px; }

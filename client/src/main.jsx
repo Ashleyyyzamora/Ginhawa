@@ -9,8 +9,10 @@ import App from './App.jsx';
 import '@fontsource-variable/space-grotesk';
 import './styles.css';
 import { applyTheme } from './theme.js';
+import { initMotion } from './motion.js';
 
 applyTheme();
+initMotion();
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

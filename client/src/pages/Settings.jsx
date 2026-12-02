@@ -78,9 +78,11 @@ export default function Settings() {
         <h2 className="group-title">About the readings</h2>
         <div className="group-body">
           <p className="row-text small">
-            <strong>AQI</strong> is calculated from PM2.5 using the US EPA 2024 breakpoints. <strong>VOC</strong> and{' '}
-            <strong>NOx</strong> use the Sensirion index scale, where 100 (VOC) and 1 (NOx) are the normal baseline for the
-            place the sensor sits. Higher means more gas than usual. A station's overall level is the worst of the three.
+            <strong>AQI</strong> is calculated from PM2.5 using the US EPA 2024 breakpoints, and a station's colour and
+            category follow its AQI. <strong>VOC</strong> and <strong>NOx</strong> are shown as an index, where 100 (VOC)
+            and 1 (NOx) are the normal level for that spot; higher means more gas than usual, and they have their own status
+            and alerts. <strong>NO₂</strong>, <strong>CO</strong> and <strong>O₃</strong> are in µg/m³, with the WHO
+            guideline in each reading's info.
           </p>
         </div>
       </section>

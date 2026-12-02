@@ -6,6 +6,7 @@ import { pool } from './db.js';
 import { migrate } from './migrate.js';
 import { createApp } from './app.js';
 import { createRealtime } from './realtime.js';
+import { createReferenceFeed } from './reference.js';
 
 /** Starts the API + WebSocket server. Exported so tests can boot it on a random port. */
 export async function start({ port = config.port } = {}) {
@@ -26,10 +27,18 @@ export async function start({ port = config.port } = {}) {
   const scheme = server instanceof https.Server ? 'https' : 'http';
   console.log(`Ginhawa API listening on ${scheme}://0.0.0.0:${server.address().port}`);
 
+  const { reference } = config;
+  const referenceFeed =
+    Number.isFinite(reference.latitude) && Number.isFinite(reference.longitude)
+      ? createReferenceFeed({ ...reference, realtime: hub })
+      : null;
+  referenceFeed?.start();
+
   return {
     server,
     port: server.address().port,
     async stop() {
+      referenceFeed?.stop();
       hub.close();
       await new Promise((resolve) => server.close(resolve));
     },

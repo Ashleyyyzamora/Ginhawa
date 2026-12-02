@@ -24,6 +24,16 @@ export const config = {
   // Reverse geocoding (OpenStreetMap Nominatim) names new stations after their barangay.
   // Set GEOCODE_URL to an empty string to turn it off.
   geocodeUrl: env.GEOCODE_URL ?? 'https://nominatim.openstreetmap.org',
+  // Optional reference station fed from the Open-Meteo forecast model (free, no key) for the given
+  // position, e.g. before the first sensor is installed. Off unless both coordinates are set.
+  reference: {
+    latitude: env.REFERENCE_LATITUDE ? Number(env.REFERENCE_LATITUDE) : null,
+    longitude: env.REFERENCE_LONGITUDE ? Number(env.REFERENCE_LONGITUDE) : null,
+    name: env.REFERENCE_NAME || null,
+    airQualityUrl: env.OPEN_METEO_AIR_QUALITY_URL ?? 'https://air-quality-api.open-meteo.com/v1/air-quality',
+    weatherUrl: env.OPEN_METEO_WEATHER_URL ?? 'https://api.open-meteo.com/v1/forecast',
+    intervalMs: Number(env.REFERENCE_INTERVAL_SECONDS ?? 240) * 1000,
+  },
 };
 
 if (config.env === 'production' && config.jwtSecret === DEV_SECRET) {

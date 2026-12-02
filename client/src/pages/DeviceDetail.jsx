@@ -21,11 +21,13 @@ const VIEWS = [
   { key: 'pm', label: 'PM', series: [{ key: 'pm25', label: 'PM2.5', unit: 'µg/m³' }, { key: 'pm10', label: 'PM10', unit: 'µg/m³' }], threshold: 'pm25_threshold', profile: 'pm25' },
   { key: 'voc', label: 'VOC', series: [{ key: 'voc_index', label: 'VOC index' }], threshold: 'voc_threshold', digits: 0, profile: 'voc_index' },
   { key: 'nox', label: 'NOx', series: [{ key: 'nox_index', label: 'NOx index' }], threshold: 'nox_threshold', digits: 0, profile: 'nox_index' },
+  { key: 'gas', label: 'NO₂\u00a0·\u00a0O₃', series: [{ key: 'no2', label: 'NO₂', unit: 'µg/m³' }, { key: 'o3', label: 'O₃', unit: 'µg/m³' }] },
+  { key: 'co', label: 'CO', series: [{ key: 'co', label: 'CO', unit: 'µg/m³' }], digits: 0 },
   { key: 'temp', label: 'Temp', series: [{ key: 'temperature', label: 'Temperature', unit: '°C' }] },
   { key: 'rh', label: 'Humidity', series: [{ key: 'humidity', label: 'Humidity', unit: '%' }], digits: 0 },
 ];
 
-const TILES = ['pm25', 'voc_index', 'nox_index', 'pm10', 'pm1', 'pm4', 'temperature', 'humidity'];
+const TILES = ['pm25', 'voc_index', 'nox_index', 'pm10', 'pm1', 'pm4', 'no2', 'co', 'o3', 'temperature', 'humidity'];
 const MAIN = ['pm25', 'voc_index', 'nox_index'];
 
 export default function DeviceDetail() {

@@ -114,12 +114,22 @@ export function ThemeToggle() {
   );
 }
 
+// The header shows the app's connection, never a station's data age: "Live" only while the
+// live connection is confirmed (it answers the app's pings), "Updating…" while data is loading.
+const CONNECTION = {
+  live: ['Live', 'Connected. New readings appear as soon as stations send them.'],
+  updating: ['Updating…', 'Loading the latest station data.'],
+  connecting: ['Connecting…', 'Connecting to the server.'],
+  offline: ['Offline', 'No connection to the server. Retrying automatically; the data shown may be old.'],
+};
+
 export function ConnectionPill() {
-  const { status } = useLive();
-  const text = { live: 'Live', connecting: 'Connecting…', offline: 'Reconnecting…' }[status];
+  const { status, syncing } = useLive();
+  const state = status === 'live' ? (syncing ? 'updating' : 'live') : status;
+  const [text, title] = CONNECTION[state];
   return (
-    <span className={`pill pill-${status}`} role="status">
-      <span className="dot" /> {text}
+    <span className={`pill pill-${state}`} role="status" title={title}>
+      <span className="dot" aria-hidden="true" /> {text}
     </span>
   );
 }

@@ -8,7 +8,7 @@ import { HistoryChart, HourlyChart } from '../components/Charts.jsx';
 import Icon from '../components/Icon.jsx';
 import { HealthTips, HourlyStrip, StationHero, StationStatus } from '../components/StationHero.jsx';
 import { useUi } from '../components/ui.jsx';
-import { METRICS, duration, fmtDateTime, isOnline } from '../format.js';
+import { METRICS, aqiLevel, duration, fmtDateTime, stationState } from '../format.js';
 
 const RANGES = [
   { key: '1h', label: '1H', ms: 3600e3, bucket: 'raw' },
@@ -124,7 +124,7 @@ export default function DeviceDetail() {
   if (!device) return <PageHeader title="Loading…" back="/" />;
 
   const r = device.latest;
-  const online = isOnline(device, now);
+  const state = stationState(device, now);
   // Chart tabs only for values this station reports (a forecast station has no VOC / NOx).
   const views = VIEWS.filter((v) => v.series.some((s) => r?.[s.key] != null));
   const shown = views.find((v) => v.key === view.key) ?? views[0] ?? view;
@@ -155,11 +155,11 @@ export default function DeviceDetail() {
         </section>
       ) : (
       <>
-      <StationHero reading={r} online={online} lastSeen={device.last_seen_at} now={now} />
+      <StationHero reading={r} state={state} lastSeen={device.last_seen_at} now={now} />
 
       <StationStatus device={device} now={now} />
 
-      <HealthTips level={r?.level} />
+      <HealthTips level={aqiLevel(r?.aqi)} />
 
       <HourlyStrip points={hourly} />
 

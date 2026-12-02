@@ -1,5 +1,9 @@
-// Stations upload once a minute; after 5 minutes of silence a station is shown as offline.
+// Fallbacks for servers that don't send a station's own timing (offline_after_s, expected_interval_s):
+// stations upload once a minute and count as offline after 5 minutes of silence.
 export const OFFLINE_AFTER_MS = 5 * 60 * 1000;
+const DEFAULT_INTERVAL_MS = 60 * 1000;
+// A station is "Delayed" once an expected update is this late (one missed update, with some slack).
+const DELAY_GRACE_MS = 30 * 1000;
 
 export const LEVELS = [
   { label: 'Good', advice: 'Air quality is satisfactory. Enjoy the space.' },
@@ -86,8 +90,55 @@ export const AQI_BANDS = [
 export const fmt = (value, digits = 1) => (value == null ? '—' : Number(value).toFixed(digits));
 export const fmtMetric = (metric, value) => fmt(value, METRICS[metric]?.digits ?? 1);
 
+/** Category level (0–5) of a US AQI number. The category shown next to an AQI always comes from it. */
+export const aqiLevel = (aqi) => (aqi == null ? null : (AQI_BANDS.find((b) => aqi <= b.to) ?? AQI_BANDS.at(-1)).level);
+
+const offlineAfterMs = (device) => (device.offline_after_s ? device.offline_after_s * 1000 : OFFLINE_AFTER_MS);
+
 export const isOnline = (device, now = Date.now()) =>
-  Boolean(device.last_seen_at) && now - new Date(device.last_seen_at).getTime() < OFFLINE_AFTER_MS;
+  Boolean(device.last_seen_at) && now - new Date(device.last_seen_at).getTime() < offlineAfterMs(device);
+
+/**
+ * How current a station's data is, from when the server last received data for it:
+ * live (on time), delayed (an update is overdue), offline (silent past the offline limit) or new.
+ */
+export function stationState(device, now = Date.now()) {
+  if (!device.last_seen_at) return { key: 'new', label: 'Waiting for first reading' };
+  const age = now - new Date(device.last_seen_at).getTime();
+  const interval = device.expected_interval_s ? device.expected_interval_s * 1000 : DEFAULT_INTERVAL_MS;
+  if (age >= offlineAfterMs(device)) return { key: 'offline', label: 'Offline' };
+  if (age > interval + DELAY_GRACE_MS) return { key: 'delayed', label: 'Delayed' };
+  return { key: 'live', label: 'Live' };
+}
+
+// The landmark the server gives the forecast station; the source line on its card says the same.
+export const FORECAST_LANDMARK = 'Open-Meteo forecast data';
+
+/** Where a station's numbers come from, and the time they apply to (null when unknown). */
+export function dataSource(device) {
+  const r = device.latest;
+  return device.forecast
+    ? { label: 'Open-Meteo forecast', timeLabel: 'for', time: r?.source_time ?? null }
+    : { label: 'Ginhawa sensor', timeLabel: 'measured', time: r?.pm_recorded_at ?? r?.recorded_at ?? null };
+}
+
+/** Three pollutants per card, fixed per source so a gap really means a missing value. */
+export const cardMetrics = (device) => (device.forecast ? ['pm25', 'pm10', 'no2'] : ['pm25', 'voc_index', 'nox_index']);
+
+/** Clock time today ("2:00 PM"), with the date for other days ("Dec 1, 2:00 PM"). */
+export function fmtClock(date, now = Date.now()) {
+  const d = new Date(date);
+  return d.toDateString() === new Date(now).toDateString() ? fmtTime(d) : fmtDateTime(d);
+}
+
+/** Word for a VOC / NOx index level from its scale ("Elevated", "High"…), or null when normal. */
+export function indexStatus(metric, value) {
+  const m = METRICS[metric];
+  const level = m?.level?.(value);
+  if (!level || !m.scale) return null;
+  const entry = m.scale.find(([l]) => l === level);
+  return entry ? entry[1].replace(/^[\d.–+\s]+/, '') : null;
+}
 
 export function timeAgo(date, now = Date.now()) {
   if (!date) return 'never';

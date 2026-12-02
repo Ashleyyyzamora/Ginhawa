@@ -1,11 +1,17 @@
 import { useEffect, useRef } from 'react';
 import AqiScale from './AqiScale.jsx';
 import Icon from './Icon.jsx';
-import { HEALTH_TIPS, METRICS, batteryPercent, fmtMetric, fmtTime, levelInfo, mainPollutant, pm25Level, pm25ToAqi, timeAgo } from '../format.js';
+import {
+  HEALTH_TIPS, METRICS, aqiLevel, batteryPercent, fmtClock, fmtMetric, fmtTime, levelInfo, mainPollutant, pm25Level,
+  pm25ToAqi, timeAgo,
+} from '../format.js';
 
-/** IQAir-style hero: the whole card takes the colour of the current air-quality level. */
-export function StationHero({ reading, online, lastSeen, now }) {
-  const level = reading?.level;
+/**
+ * IQAir-style hero: the whole card takes the colour of the current AQI category.
+ * `state` is the station's data status from stationState() (live / delayed / offline).
+ */
+export function StationHero({ reading, state, lastSeen, now }) {
+  const level = aqiLevel(reading?.aqi);
   const info = levelInfo(level);
   const main = mainPollutant(reading);
   return (
@@ -27,7 +33,7 @@ export function StationHero({ reading, online, lastSeen, now }) {
           <span><Icon name="thermo" size={15} /> {fmtMetric('temperature', reading?.temperature)}°C</span>
           <span><Icon name="drop" size={15} /> {fmtMetric('humidity', reading?.humidity)}%</span>
           <span>
-            <span className={`status-dot ${online ? 'on' : 'off'}`} /> {online ? 'Live' : 'Offline'} · {timeAgo(lastSeen, now)}
+            <span className={`status-dot ${state.key}`} aria-hidden="true" /> {state.label} · updated {timeAgo(lastSeen, now)}
           </span>
         </span>
       </div>
@@ -115,9 +121,18 @@ export function StationStatus({ device, now }) {
     },
     {
       icon: 'clock',
-      label: device.forecast ? 'Forecast updated' : 'Particles measured',
-      value: r?.pm_recorded_at ? timeAgo(r.pm_recorded_at, now) : '—',
-      sub: device.forecast ? 'Hourly values (Open-Meteo)' : 'Every 5 minutes',
+      ...(device.forecast
+        ? {
+            // The hour the forecast values are for (sent by Open-Meteo); unknown for older readings.
+            label: 'Forecast for',
+            value: r?.source_time ? fmtClock(r.source_time, now) : '—',
+            sub: `Hourly values (Open-Meteo) · fetched ${timeAgo(device.last_seen_at, now)}`,
+          }
+        : {
+            label: 'Particles measured',
+            value: r?.pm_recorded_at ? timeAgo(r.pm_recorded_at, now) : '—',
+            sub: 'Every 5 minutes',
+          }),
     },
   ];
   return (

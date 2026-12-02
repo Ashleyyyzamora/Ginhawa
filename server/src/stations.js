@@ -18,11 +18,15 @@ export const DEVICE_SELECT = `
 export function serializeDevice(row, admin = false) {
   const { api_key_hash, chip_id, latest, latest_pm, open_alerts, ...device } = row;
   const lastSeen = device.last_seen_at ? new Date(device.last_seen_at).getTime() : 0;
+  const forecast = chip_id === REFERENCE_CHIP; // values come from a forecast model, not a sensor
   return {
     ...device,
     ...(admin && { chip_id }),
-    forecast: chip_id === REFERENCE_CHIP, // values come from a forecast model, not a sensor
+    forecast,
     online: Date.now() - lastSeen < config.offlineAfterSeconds * 1000,
+    // How often new data is expected, and when the station counts as offline (for the app's status).
+    expected_interval_s: forecast ? Math.round(config.reference.intervalMs / 1000) : config.sensorIntervalSeconds,
+    offline_after_s: config.offlineAfterSeconds,
     latest: withSummary(withCarriedPm(latest ?? null, latest_pm)),
     open_alerts: open_alerts ?? 0,
     can_manage: admin,

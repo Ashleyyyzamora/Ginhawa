@@ -141,8 +141,55 @@ pre { background: var(--surface-2); padding: 12px; border-radius: 10px; overflow
 .lvl-none { --lvl-bg: var(--lvl-none); --lvl-ink: var(--lvl-none-ink); }
 .swatch { width: 10px; height: 10px; border-radius: 3px; background: var(--lvl-bg); flex: none; display: inline-block; }
 
+/* ---------- Background: air-colour glow + faint topographic lines ---------- */
+/* --air is the glow colour: the page's AQI level (set by usePageTint via data-air) or the app's teal. */
+@property --air { syntax: '<color>'; inherits: true; initial-value: #2dd4bf; }
+:root {
+  --air: var(--brand);
+  --glow: 34%;      /* glow strength */
+  --topo: 0.055;    /* topographic line opacity */
+  --glass: color-mix(in srgb, var(--surface) 70%, transparent);
+  --glass-border: color-mix(in srgb, var(--border) 90%, transparent);
+  --glass-shadow: 0 8px 28px rgb(0 0 0 / 0.1);
+  transition: --air 0.8s ease;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --glow: 28%; --topo: 0.07;
+    --glass: color-mix(in srgb, var(--surface) 62%, transparent);
+    --glass-border: rgb(255 255 255 / 0.08);
+    --glass-shadow: 0 10px 30px rgb(0 0 0 / 0.45);
+  }
+}
+:root[data-theme='dark'] {
+  --glow: 28%; --topo: 0.07;
+  --glass: color-mix(in srgb, var(--surface) 62%, transparent);
+  --glass-border: rgb(255 255 255 / 0.08);
+  --glass-shadow: 0 10px 30px rgb(0 0 0 / 0.45);
+}
+:root[data-air='0'] { --air: var(--lvl-0); }
+:root[data-air='1'] { --air: var(--lvl-1); }
+:root[data-air='2'] { --air: var(--lvl-2); }
+:root[data-air='3'] { --air: var(--lvl-3); }
+:root[data-air='4'] { --air: var(--lvl-4); }
+:root[data-air='5'] { --air: var(--lvl-5); }
+:root[data-air='none'] { --air: var(--lvl-none); }
+
 /* ---------- Shell ---------- */
 .shell { min-height: 100dvh; }
+.shell::before, .shell::after { content: ''; position: fixed; z-index: -1; pointer-events: none; }
+.shell::before {
+  inset: 0 0 auto; height: min(75vh, 640px);
+  background: radial-gradient(125% 80% at 50% -12%,
+    color-mix(in srgb, var(--air) var(--glow), transparent) 0%,
+    color-mix(in srgb, var(--air) calc(var(--glow) * 0.35), transparent) 45%,
+    transparent 78%);
+}
+.shell::after {
+  inset: 0; background: var(--text); opacity: var(--topo);
+  -webkit-mask: url('./assets/topo.svg') center top / cover no-repeat;
+  mask: url('./assets/topo.svg') center top / cover no-repeat;
+}
 /* The app keeps its phone layout on every screen: a centered column the width of a large phone. */
 :root { --app-w: 480px; }
 .content {
@@ -159,7 +206,7 @@ pre { background: var(--surface-2); padding: 12px; border-radius: 10px; overflow
   border-bottom: 1px solid transparent; transition: background 0.2s ease, border-color 0.2s ease;
 }
 .navbar-compact {
-  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  background: color-mix(in srgb, var(--bg) 68%, transparent);
   backdrop-filter: saturate(180%) blur(18px); -webkit-backdrop-filter: saturate(180%) blur(18px);
   border-bottom-color: var(--border);
 }
@@ -172,7 +219,8 @@ pre { background: var(--surface-2); padding: 12px; border-radius: 10px; overflow
 .navbar-actions { justify-content: flex-end; }
 .nav-btn, .icon-btn {
   display: inline-grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; flex: none;
-  background: var(--surface); border: 1px solid var(--border); color: var(--text);
+  background: var(--glass); border: 1px solid var(--glass-border); color: var(--text);
+  backdrop-filter: saturate(160%) blur(12px); -webkit-backdrop-filter: saturate(160%) blur(12px);
   transition: transform 0.1s ease, background 0.15s ease;
 }
 .nav-btn:active, .icon-btn:active { transform: scale(0.92); }
@@ -181,16 +229,16 @@ pre { background: var(--surface-2); padding: 12px; border-radius: 10px; overflow
 .section-label { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-secondary); padding: 4px 4px 0; margin-bottom: -6px; }
 
 /* Tab bar */
+/* Floating glass tab bar (sits above the phone's home indicator) */
 .tabbar {
-  position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: min(100%, var(--app-w)); z-index: 30;
-  display: grid;
-  background: color-mix(in srgb, var(--surface) 86%, transparent);
-  backdrop-filter: saturate(180%) blur(18px); -webkit-backdrop-filter: saturate(180%) blur(18px);
-  border-top: 1px solid var(--border);
-  padding: 4px 8px env(safe-area-inset-bottom);
+  position: fixed; bottom: calc(10px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
+  width: min(calc(100% - 24px), calc(var(--app-w) - 24px)); z-index: 30;
+  display: grid; gap: 4px; padding: 5px;
+  background: var(--glass); border: 1px solid var(--glass-border); border-radius: 24px; box-shadow: var(--glass-shadow);
+  backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
 }
-.tab { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px 6px; font-size: 0.7rem; font-weight: 500; color: var(--text-secondary); border-radius: 12px; }
-.tab.active { color: var(--brand); font-weight: 700; }
+.tab { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 4px 6px; font-size: 0.7rem; font-weight: 500; color: var(--text-secondary); border-radius: 19px; transition: background 0.2s ease; }
+.tab.active { color: var(--brand); font-weight: 700; background: color-mix(in srgb, var(--brand) 14%, transparent); }
 .tab.active .tab-icon svg { stroke-width: 2.4; }
 .tab-icon { position: relative; display: inline-flex; }
 .tab-badge {
@@ -199,7 +247,19 @@ pre { background: var(--surface-2); padding: 12px; border-radius: 10px; overflow
   display: grid; place-items: center; border: 2px solid var(--surface);
 }
 
-.pill { display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem; font-weight: 600; padding: 0 12px; height: 38px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); white-space: nowrap; }
+.pill {
+  display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem; font-weight: 600; padding: 0 12px; height: 38px;
+  border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-border); white-space: nowrap;
+  backdrop-filter: saturate(160%) blur(12px); -webkit-backdrop-filter: saturate(160%) blur(12px);
+}
+/* People who turn on "reduce transparency" (or browsers without blur) get solid bars and no lines. */
+@media (prefers-reduced-transparency: reduce) {
+  .tabbar, .navbar-compact, .pill, .nav-btn, .icon-btn { background: var(--surface); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .shell::after { display: none; }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .tabbar, .navbar-compact, .pill, .nav-btn, .icon-btn { background: var(--surface); }
+}
 .pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-secondary); }
 .pill-live .dot { background: var(--success); animation: pulse 2s infinite; }
 .pill-updating .dot { background: var(--brand); }

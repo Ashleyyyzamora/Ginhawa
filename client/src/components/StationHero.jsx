@@ -19,7 +19,7 @@ export function StationHero({ reading, state, lastSeen, now }) {
       <div className="aqi-hero-top">
         <div className="aqi-hero-reading">
           <span className="aqi-hero-num">{reading?.aqi ?? '—'}</span>
-          <span className="aqi-hero-unit">US AQI</span>
+          <span className="aqi-hero-unit">AQI</span>
         </div>
         <div className="aqi-hero-cat">{info.label}</div>
       </div>

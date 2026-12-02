@@ -66,7 +66,7 @@ function Overview({ devices, now, lastSyncAt, syncing }) {
         {aqi != null && (
           <div className="overview-aqi">
             <span className="overview-aqi-num">{aqi}</span>
-            <span className="overview-aqi-unit">US AQI</span>
+            <span className="overview-aqi-unit">AQI</span>
           </div>
         )}
       </div>
@@ -151,7 +151,7 @@ function StationCard({ d, now }) {
         {!fresh && (
           <div className="station-card-aqi">
             <span className="station-card-num">{aqi ?? '—'}</span>
-            <span className="station-card-unit">US AQI</span>
+            <span className="station-card-unit">AQI</span>
           </div>
         )}
       </div>

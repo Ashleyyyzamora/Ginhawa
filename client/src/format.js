@@ -90,7 +90,7 @@ export const AQI_BANDS = [
 export const fmt = (value, digits = 1) => (value == null ? '—' : Number(value).toFixed(digits));
 export const fmtMetric = (metric, value) => fmt(value, METRICS[metric]?.digits ?? 1);
 
-/** Category level (0–5) of a US AQI number. The category shown next to an AQI always comes from it. */
+/** Category level (0–5) of an AQI number. The category shown next to an AQI always comes from it. */
 export const aqiLevel = (aqi) => (aqi == null ? null : (AQI_BANDS.find((b) => aqi <= b.to) ?? AQI_BANDS.at(-1)).level);
 
 const offlineAfterMs = (device) => (device.offline_after_s ? device.offline_after_s * 1000 : OFFLINE_AFTER_MS);

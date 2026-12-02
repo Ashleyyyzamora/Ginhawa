@@ -86,7 +86,7 @@ double nmeaToDeg(const String &v, const String &hemi) {
 }
 
 // One position query. Returns true with lat/lon (and UTC date/time "ddmmyy","hhmmss") once there is a fix.
-// Reply: +CGPSINFO: 0828.633100,N,12438.754000,E,021026,061530.0,25.0,0.0,0  (empty fields = no fix yet)
+// Reply: +CGPSINFO: 1000.000000,N,12000.000000,E,021026,061530.0,25.0,0.0,0  (empty fields = no fix yet)
 bool gnssRead(double &lat, double &lon, String &date, String &time) {
   String r;
   if (!cmd("AT+CGPSINFO", "OK", 2000, &r)) return false;

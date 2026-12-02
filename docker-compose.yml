@@ -31,6 +31,9 @@ services:
       TZ_NAME: ${TZ_NAME:-Asia/Manila}
       ADMIN_PASSCODE: ${ADMIN_PASSCODE:?Set ADMIN_PASSCODE in .env (see .env.example)}
       ENROLL_SECRET: ${ENROLL_SECRET:?Set ENROLL_SECRET in .env (see .env.example)}
+      REFERENCE_LATITUDE: ${REFERENCE_LATITUDE:-}
+      REFERENCE_LONGITUDE: ${REFERENCE_LONGITUDE:-}
+      REFERENCE_NAME: ${REFERENCE_NAME:-}
     depends_on:
       db:
         condition: service_healthy

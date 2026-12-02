@@ -4,6 +4,9 @@ import { BrowserRouter } from 'react-router-dom';
 import { AdminProvider } from './auth.jsx';
 import { UiProvider } from './components/ui.jsx';
 import App from './App.jsx';
+// Space Grotesk is bundled with the app (no Google Fonts request); the browser downloads only the
+// character sets a page uses.
+import '@fontsource-variable/space-grotesk';
 import './styles.css';
 import { applyTheme } from './theme.js';
 

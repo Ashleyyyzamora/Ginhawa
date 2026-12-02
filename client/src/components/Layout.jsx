@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useLive } from '../live.jsx';
 import Icon from './Icon.jsx';
 import Backdrop from './Backdrop.jsx';
+import LiquidGlassFilter from './LiquidGlassFilter.jsx';
 import { useTheme } from '../theme.js';
 
 const PULL_TRIGGER = 64;
@@ -22,6 +23,7 @@ export default function Layout() {
   const [pull, setPull] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const startY = useRef(null);
+  const tabbarRef = useRef(null);
   const onTouchStart = (e) => {
     startY.current = window.scrollY <= 0 && !refreshing ? e.touches[0].clientY : null;
   };
@@ -54,7 +56,8 @@ export default function Layout() {
       <main className="content" key={location.pathname} onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd}>
         <Outlet />
       </main>
-      <nav className="tabbar" aria-label="Main" style={{ '--tabs': tabs.length, gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}>
+      <LiquidGlassFilter target={tabbarRef} />
+      <nav ref={tabbarRef} className="tabbar" aria-label="Main" style={{ '--tabs': tabs.length, gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}>
         {/* Liquid-glass "lens" that slides to the selected tab (hidden on pages without a tab, e.g. a station). */}
         <span className="tab-lens" aria-hidden="true" style={{ '--i': Math.max(0, activeTab), opacity: activeTab < 0 ? 0 : 1 }} />
         {tabs.map((t) => (

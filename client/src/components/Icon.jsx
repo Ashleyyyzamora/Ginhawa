@@ -29,6 +29,9 @@ const PATHS = {
   drop: 'M12 3s6 6.5 6 11a6 6 0 01-12 0c0-4.5 6-11 6-11z',
   clock: 'M12 22a10 10 0 100-20 10 10 0 000 20zM12 6v6l4 2',
   battery: 'M3 7h15v10H3zM21 10v4M6 10v4M9 10v4',
+  'trend-up': 'M3 17l6-6 4 4 8-8M15 7h6v6',
+  'trend-down': 'M3 7l6 6 4-4 8 8M15 17h6v-6',
+  'trend-same': 'M3 12h18M15 6l6 6-6 6',
 };
 
 export default function Icon({ name, size = 22, ...props }) {

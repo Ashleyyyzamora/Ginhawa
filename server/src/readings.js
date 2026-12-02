@@ -1,5 +1,5 @@
 import { withTransaction } from './db.js';
-import { summarize } from './aqi.js';
+import { pm25ToAqi, summarize } from './aqi.js';
 import { nameFromGps } from './geocode.js';
 
 // Numeric columns of a reading (averaged in history queries, exported to CSV).
@@ -37,6 +37,35 @@ export function withCarriedPm(latest, lastPm) {
 
 export const LAST_PM_SQL = `SELECT pm1, pm25, pm4, pm10, recorded_at FROM readings
   WHERE device_id = $1 AND pm25 IS NOT NULL ORDER BY recorded_at DESC LIMIT 1`;
+
+/**
+ * SQL for the particle reading about an hour before the station's latest one, for the AQI trend.
+ * Readings are compared by the time their data is for: the hour, for hourly sources (source_time),
+ * else when they were measured. Takes the newest one 55 min to 3 h before the latest; none if the
+ * station has a gap there. `deviceId` is an SQL expression ('$1' or 'd.id').
+ */
+export const prevPmSql = (deviceId) => `SELECT r.pm25, coalesce(r.source_time, r.recorded_at) AS data_time
+  FROM readings r, (SELECT recorded_at, coalesce(source_time, recorded_at) AS data_time FROM readings
+    WHERE device_id = ${deviceId} AND pm25 IS NOT NULL ORDER BY recorded_at DESC LIMIT 1) l
+  WHERE r.device_id = ${deviceId} AND r.pm25 IS NOT NULL
+    AND r.recorded_at BETWEEN l.recorded_at - interval '4 hours' AND l.recorded_at
+    AND coalesce(r.source_time, r.recorded_at)
+      BETWEEN l.data_time - interval '3 hours' AND l.data_time - interval '55 minutes'
+  ORDER BY coalesce(r.source_time, r.recorded_at) DESC, r.recorded_at DESC LIMIT 1`;
+
+/**
+ * Adds the AQI trend to a summarized reading: how much the AQI changed since the earlier
+ * reading `prev` ({ pm25, data_time } from prevPmSql), or null when there is nothing to compare.
+ */
+export function withTrend(latest, prev) {
+  if (!latest) return null;
+  if (latest.aqi == null || prev?.pm25 == null) return { ...latest, trend: null };
+  const before = pm25ToAqi(prev.pm25);
+  return {
+    ...latest,
+    trend: { change: latest.aqi - before, previous_aqi: before, since: new Date(prev.data_time).toISOString() },
+  };
+}
 
 /**
  * Walks the batch in time order and opens / updates / resolves alerts, so readings a
@@ -119,10 +148,11 @@ export async function ingestReadings(device, readings, realtime) {
     const alertEvents = await evaluateAlerts(db, device, stored);
     const newest = stored.reduce((a, b) => (b.recorded_at > a.recorded_at ? b : a));
     const { rows: lastPm } = newest.pm25 == null ? await db.query(LAST_PM_SQL, [device.id]) : { rows: [] };
-    return { stored, alertEvents, latest: withCarriedPm(newest, lastPm[0]), location: fix };
+    const { rows: prev } = await db.query(prevPmSql('$1'), [device.id]);
+    return { stored, alertEvents, latest: withCarriedPm(newest, lastPm[0]), prev: prev[0], location: fix };
   });
 
-  const latest = withSummary(result.latest);
+  const latest = withTrend(withSummary(result.latest), result.prev);
   const { stored, alertEvents, location } = result;
   realtime.broadcast({
     type: 'reading',

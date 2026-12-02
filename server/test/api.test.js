@@ -287,6 +287,36 @@ test('duty-cycled PM is carried forward; battery, network and GPS are stored', o
   assert.equal((await api(`/devices/${id}`, { method: 'PATCH', token, body: { latitude: 10.08 } })).status, 400);
 });
 
+test('AQI trend: change since the reading about an hour before, also sent live', opts, async () => {
+  const token = await adminToken();
+  const { body: created } = await enroll('TREND1', { name: 'Trend' });
+  const key = created.apiKey;
+  const id = created.device.id;
+  const now = Date.now();
+  const at = (min, pm25) => ({ recorded_at: new Date(now + min * 60e3).toISOString(), pm25 });
+  const trendOf = async () => (await api(`/devices/${id}`, { token })).body.device.latest.trend;
+
+  // Only a reading from 30 minutes ago: nothing an hour older to compare with.
+  await api('/ingest', { method: 'POST', deviceKey: key, body: { readings: [at(-30, 8)] } });
+  assert.equal(await trendOf(), null);
+
+  // 70 min ago 5 µg/m³ (AQI 28), now 12 µg/m³ (AQI 56). The 30-minute-old reading is too recent to count.
+  const ws = new WebSocket(wsUrl);
+  await nextMessage(ws, 'ready');
+  const live = nextMessage(ws, 'reading');
+  await api('/ingest', { method: 'POST', deviceKey: key, body: { readings: [at(-70, 5), at(0, 12)] } });
+  const expected = { change: 28, previous_aqi: 28, since: at(-70).recorded_at };
+  assert.deepEqual((await live).reading.trend, expected);
+  assert.deepEqual(await trendOf(), expected);
+  const { body: list } = await api('/devices');
+  assert.deepEqual(list.devices.find((d) => d.id === id).latest.trend, expected);
+  ws.close();
+
+  // Same AQI as an hour before: change 0 (shown as "no change").
+  await api('/ingest', { method: 'POST', deviceKey: key, body: { readings: [at(1, 5)] } });
+  assert.equal((await trendOf()).change, 0);
+});
+
 test('"About the readings" text: anyone reads it, only the team edits it', opts, async () => {
   const token = await adminToken();
   assert.deepEqual((await api('/settings/about')).body, { text: null, updated_at: null });

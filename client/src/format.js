@@ -130,6 +130,23 @@ export function dataTimeText(device, now = Date.now()) {
 export const cardMetrics = (device) => (device.forecast ? ['pm25', 'pm10', 'no2'] : ['pm25', 'voc_index', 'nox_index']);
 
 /** Clock time today ("2:00 PM"), with the date for other days ("Dec 1, 2:00 PM"). */
+/**
+ * Words for a reading's AQI trend (sent by the server as { change, since }): how much the AQI
+ * moved since about an hour before. Higher AQI means worse air. Null when there is nothing to compare.
+ */
+export function trendInfo(reading) {
+  const t = reading?.trend;
+  if (!t) return null;
+  // The data time of the latest reading: its hour for hourly data, else when particles were measured.
+  const latestAt = new Date(reading.source_time ?? reading.pm_recorded_at ?? reading.recorded_at);
+  const hourly = (latestAt - new Date(t.since)) / 60000 <= 75;
+  const when = hourly ? 'in the last hour' : `since ${fmtTime(t.since)}`;
+  const n = Math.abs(t.change);
+  if (t.change > 0) return { dir: 'up', text: `Up ${n} ${when}` };
+  if (t.change < 0) return { dir: 'down', text: `Down ${n} ${when}` };
+  return { dir: 'same', text: hourly ? 'Same as an hour ago' : `No change since ${fmtTime(t.since)}` };
+}
+
 export function fmtClock(date, now = Date.now()) {
   const d = new Date(date);
   return d.toDateString() === new Date(now).toDateString() ? fmtTime(d) : fmtDateTime(d);

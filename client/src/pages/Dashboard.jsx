@@ -5,6 +5,7 @@ import { useLive, useNow } from '../live.jsx';
 import { ConnectionPill, PageHeader, ThemeToggle } from '../components/Layout.jsx';
 import AqiScale from '../components/AqiScale.jsx';
 import Icon from '../components/Icon.jsx';
+import { usePageTint } from '../tint.js';
 import {
   METRICS, aqiLevel, cardMetrics, dataTimeText, fmtClock, fmtMetric, indexStatus, isOnline, levelInfo, shownLandmark,
   stationState, timeAgo,
@@ -220,6 +221,12 @@ export default function Dashboard() {
     const match = (d) => !q || d.name.toLowerCase().includes(q) || (d.landmark ?? '').toLowerCase().includes(q);
     return devices.filter(match).sort(sorters[sort] ?? sorters.worst);
   }, [devices, query, sort]);
+
+  // Background glow in the colour of the worst live air (the same AQI the summary card shows).
+  const worstAqi = devices
+    ? Math.max(-1, ...devices.filter((d) => isOnline(d, now) && d.latest?.aqi != null).map((d) => d.latest.aqi))
+    : undefined;
+  usePageTint(worstAqi === undefined ? undefined : worstAqi < 0 ? null : aqiLevel(worstAqi));
 
   return (
     <>

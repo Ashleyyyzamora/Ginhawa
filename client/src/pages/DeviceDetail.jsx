@@ -8,6 +8,7 @@ import { HistoryChart, HourlyChart } from '../components/Charts.jsx';
 import Icon from '../components/Icon.jsx';
 import { HealthTips, HourlyStrip, StationHero, StationStatus } from '../components/StationHero.jsx';
 import { useUi } from '../components/ui.jsx';
+import { usePageTint } from '../tint.js';
 import { METRICS, aqiLevel, duration, fmtDateTime, shownLandmark, stationState } from '../format.js';
 
 const RANGES = [
@@ -36,6 +37,8 @@ export default function DeviceDetail() {
   const { toast } = useUi();
   const device = devices?.find((d) => d.id === id);
   const now = useNow();
+  // Background glow in this station's AQI colour (grey when it has no AQI yet).
+  usePageTint(device ? aqiLevel(device.latest?.aqi) : undefined);
   const [reloadKey, setReloadKey] = useState(0); // bumped by pull-to-refresh
 
   const [range, setRange] = useState(RANGES[1]);

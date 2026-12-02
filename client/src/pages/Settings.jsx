@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAdmin } from '../auth.jsx';
 import { useUi } from '../components/ui.jsx';
@@ -5,7 +6,107 @@ import { ConnectionPill, PageHeader } from '../components/Layout.jsx';
 import Icon from '../components/Icon.jsx';
 import { useLive } from '../live.jsx';
 import { useTheme } from '../theme.js';
-import { API_BASE } from '../api.js';
+import { API_BASE, api } from '../api.js';
+
+// Shown until the team writes its own text. **word** is shown in bold; a new line starts a new paragraph.
+const DEFAULT_ABOUT = [
+  "**AQI** is calculated from PM2.5 using the US EPA 2024 breakpoints, and a station's colour and category follow its AQI.",
+  '**VOC** and **NOx** are shown as an index, where 100 (VOC) and 1 (NOx) are the normal level for that spot; higher means more gas than usual, and they have their own status and alerts.',
+  "**NO₂**, **CO** and **O₃** are in µg/m³, with the WHO guideline in each reading's info.",
+].join('\n');
+const ABOUT_MAX = 2000;
+
+/** Plain text with **bold** words; each line is a paragraph. Rendered as text, never as HTML. */
+function RichText({ text }) {
+  return text
+    .split('\n')
+    .filter((line) => line.trim())
+    .map((line, i) => (
+      <p key={i} className="row-text small about-text">
+        {line.split(/\*\*(.+?)\*\*/g).map((part, j) => (j % 2 ? <strong key={j}>{part}</strong> : part))}
+      </p>
+    ));
+}
+
+/** "About the readings": everyone reads it; the team can change it (Edit, visible only when logged in). */
+function AboutReadings({ isAdmin }) {
+  const { toast } = useUi();
+  const [text, setText] = useState(null); // null = not loaded yet or no custom text
+  const [loaded, setLoaded] = useState(false);
+  const [draft, setDraft] = useState(null); // non-null while editing
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    api
+      .aboutText()
+      .then((r) => alive && setText(r.text))
+      .catch(() => {}) // keep the default text if it can't be loaded
+      .finally(() => alive && setLoaded(true));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const shown = text ?? DEFAULT_ABOUT;
+  const save = async (value) => {
+    setSaving(true);
+    try {
+      const r = await api.saveAboutText(value);
+      setText(r.text);
+      setDraft(null);
+      toast(r.text ? 'Saved' : 'Back to the default text');
+    } catch (err) {
+      toast(err.message, { tone: 'danger' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <section className="group">
+      <h2 className="group-title">About the readings</h2>
+      <div className="group-body">
+        {draft == null ? (
+          <>
+            {loaded ? <RichText text={shown} /> : <p className="row-text small muted">Loading…</p>}
+            {isAdmin && loaded && (
+              <button className="row row-button about-edit-btn" onClick={() => setDraft(shown)}>
+                <span>Edit text</span>
+                <Icon name="back" size={16} className="chevron" />
+              </button>
+            )}
+          </>
+        ) : (
+          <div className="about-edit">
+            <label className="sr-only" htmlFor="about-text">About the readings</label>
+            <textarea
+              id="about-text"
+              rows={9}
+              maxLength={ABOUT_MAX}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              autoFocus
+            />
+            <p className="muted small about-hint">
+              Each line is a paragraph. Put ** around words to make them bold, like **AQI**. {draft.length}/{ABOUT_MAX}
+            </p>
+            <div className="btn-row">
+              <button className="btn btn-primary btn-small" onClick={() => save(draft)} disabled={saving || !draft.trim()}>
+                {saving ? 'Saving…' : 'Save'}
+              </button>
+              <button className="btn btn-small" onClick={() => setDraft(null)} disabled={saving}>Cancel</button>
+              {text != null && (
+                <button className="btn btn-small" onClick={() => save('')} disabled={saving}>Use default text</button>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+      {isAdmin && draft == null && <p className="group-footer">Everyone sees this text. Only admins can change it.</p>}
+    </section>
+  );
+}
 
 const THEMES = [
   { key: 'system', label: 'System', icon: 'monitor' },
@@ -74,18 +175,7 @@ export default function Settings() {
         </div>
       </section>
 
-      <section className="group">
-        <h2 className="group-title">About the readings</h2>
-        <div className="group-body">
-          <p className="row-text small">
-            <strong>AQI</strong> is calculated from PM2.5 using the US EPA 2024 breakpoints, and a station's colour and
-            category follow its AQI. <strong>VOC</strong> and <strong>NOx</strong> are shown as an index, where 100 (VOC)
-            and 1 (NOx) are the normal level for that spot; higher means more gas than usual, and they have their own status
-            and alerts. <strong>NO₂</strong>, <strong>CO</strong> and <strong>O₃</strong> are in µg/m³, with the WHO
-            guideline in each reading's info.
-          </p>
-        </div>
-      </section>
+      <AboutReadings isAdmin={isAdmin} />
 
       {!isAdmin && (
         <p className="admin-link">

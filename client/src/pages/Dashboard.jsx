@@ -74,6 +74,9 @@ function Overview({ devices, now }) {
   );
 }
 
+// Shown on each station card: the first three values the station reports.
+const CARD_METRICS = [['pm25', 'PM2.5'], ['voc_index', 'VOC'], ['nox_index', 'NOx'], ['pm10', 'PM10']];
+
 export default function Dashboard() {
   const { isAdmin } = useAdmin();
   const { devices, error } = useLive();
@@ -205,8 +208,11 @@ export default function Dashboard() {
                           <span className="swatch" aria-hidden="true" /> {info.short ?? info.label}
                         </span>
                         <span className="station-card-metrics">
-                          PM2.5 <b>{fmtMetric('pm25', d.latest?.pm25)}</b> · VOC <b>{fmtMetric('voc_index', d.latest?.voc_index)}</b> · NOx{' '}
-                          <b>{fmtMetric('nox_index', d.latest?.nox_index)}</b>
+                          {CARD_METRICS.filter(([key]) => d.latest?.[key] != null)
+                            .slice(0, 3)
+                            .map(([key, label], i) => (
+                              <span key={key}>{i > 0 && ' · '}{label} <b>{fmtMetric(key, d.latest[key])}</b></span>
+                            ))}
                         </span>
                         </>
                         )}

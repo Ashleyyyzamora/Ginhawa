@@ -25,6 +25,9 @@ const VIEWS = [
   { key: 'rh', label: 'Humidity', series: [{ key: 'humidity', label: 'Humidity', unit: '%' }], digits: 0 },
 ];
 
+const TILES = ['pm25', 'voc_index', 'nox_index', 'pm10', 'pm1', 'pm4', 'temperature', 'humidity'];
+const MAIN = ['pm25', 'voc_index', 'nox_index'];
+
 export default function DeviceDetail() {
   const { id } = useParams();
   const { devices, subscribe } = useLive();
@@ -120,6 +123,9 @@ export default function DeviceDetail() {
 
   const r = device.latest;
   const online = isOnline(device, now);
+  // Chart tabs only for values this station reports (a forecast station has no VOC / NOx).
+  const views = VIEWS.filter((v) => v.series.some((s) => r?.[s.key] != null));
+  const shown = views.find((v) => v.key === view.key) ?? views[0] ?? view;
 
   return (
     <>
@@ -157,8 +163,8 @@ export default function DeviceDetail() {
 
       <h2 className="section-label">Readings</h2>
       <section className="tile-grid" aria-label="Latest readings">
-        {['pm25', 'voc_index', 'nox_index', 'pm10', 'pm1', 'pm4', 'temperature', 'humidity'].map((m, i) => (
-          <MetricTile key={m} metric={m} value={r?.[m]} emphasis={i < 3} />
+        {TILES.filter((m) => r?.[m] != null).map((m) => (
+          <MetricTile key={m} metric={m} value={r[m]} emphasis={MAIN.includes(m)} />
         ))}
       </section>
 
@@ -174,8 +180,8 @@ export default function DeviceDetail() {
           </div>
         </div>
         <div className="segmented small" role="tablist" aria-label="Metric">
-          {VIEWS.map((v) => (
-            <button key={v.key} role="tab" aria-selected={v.key === view.key} onClick={() => setView(v)}>{v.label}</button>
+          {views.map((v) => (
+            <button key={v.key} role="tab" aria-selected={v.key === shown.key} onClick={() => setView(v)}>{v.label}</button>
           ))}
         </div>
         {points == null ? (
@@ -183,29 +189,29 @@ export default function DeviceDetail() {
         ) : (
           <HistoryChart
             points={points}
-            series={view.series}
-            threshold={view.threshold ? device[view.threshold] : null}
+            series={shown.series}
+            threshold={shown.threshold ? device[shown.threshold] : null}
             spanMs={spanMs}
-            digits={view.digits ?? 1}
+            digits={shown.digits ?? 1}
           />
         )}
-        {view.threshold && view.series.length === 1 && (
-          <p className="muted small"><span className="legend-dash" /> Alert threshold: {device[view.threshold]}</p>
+        {shown.threshold && shown.series.length === 1 && (
+          <p className="muted small"><span className="legend-dash" /> Alert threshold: {device[shown.threshold]}</p>
         )}
       </section>
 
-      {view.profile && (
+      {shown.profile && (
         <section className="card">
           <div className="section-head">
             <h2>Busiest hours</h2>
-            <span className="muted small">Avg {METRICS[view.profile].label}, last 7 days</span>
+            <span className="muted small">Avg {METRICS[shown.profile].label}, last 7 days</span>
           </div>
           {profile == null ? (
             <div className="chart-empty muted">Loading…</div>
           ) : profile.length === 0 ? (
             <div className="chart-empty muted">Not enough data yet.</div>
           ) : (
-            <HourlyChart hours={profile} metric={view.profile} label={METRICS[view.profile].label} digits={view.digits ?? 1} />
+            <HourlyChart hours={profile} metric={shown.profile} label={METRICS[shown.profile].label} digits={shown.digits ?? 1} />
           )}
         </section>
       )}

@@ -2,6 +2,9 @@ import { query } from './db.js';
 import { config } from './config.js';
 import { withCarriedPm, withSummary } from './readings.js';
 
+// Hardware ID of the station fed from the Open-Meteo forecast (see reference.js).
+export const REFERENCE_CHIP = 'OPEN-METEO';
+
 export const DEVICE_SELECT = `
   SELECT d.*,
     (SELECT to_jsonb(r) FROM readings r WHERE r.device_id = d.id
@@ -18,6 +21,7 @@ export function serializeDevice(row, admin = false) {
   return {
     ...device,
     ...(admin && { chip_id }),
+    forecast: chip_id === REFERENCE_CHIP, // values come from a forecast model, not a sensor
     online: Date.now() - lastSeen < config.offlineAfterSeconds * 1000,
     latest: withSummary(withCarriedPm(latest ?? null, latest_pm)),
     open_alerts: open_alerts ?? 0,

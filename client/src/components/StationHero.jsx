@@ -115,9 +115,9 @@ export function StationStatus({ device, now }) {
     },
     {
       icon: 'clock',
-      label: 'Particles measured',
+      label: device.forecast ? 'Forecast updated' : 'Particles measured',
       value: r?.pm_recorded_at ? timeAgo(r.pm_recorded_at, now) : '—',
-      sub: 'Every 5 minutes',
+      sub: device.forecast ? 'Hourly values (Open-Meteo)' : 'Every 5 minutes',
     },
   ];
   return (

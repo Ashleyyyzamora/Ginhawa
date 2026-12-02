@@ -2,12 +2,11 @@ import { query } from './db.js';
 import { generateDeviceKey, hashDeviceKey } from './auth.js';
 import { placeName } from './geocode.js';
 import { ingestReadings } from './readings.js';
-import { uniqueName } from './stations.js';
+import { REFERENCE_CHIP, uniqueName } from './stations.js';
 
 // Air quality from the Open-Meteo forecast model (CC BY 4.0, open-meteo.com), shown as a station
 // so the app has real local data before the first sensor is installed. It reports PM2.5, PM10,
 // temperature and humidity; the SEN55-only values (PM1, PM4, VOC and NOx index) stay empty.
-export const REFERENCE_CHIP = 'OPEN-METEO';
 const LANDMARK = 'Open-Meteo forecast data';
 const BACKFILL_HOURS = 48;
 

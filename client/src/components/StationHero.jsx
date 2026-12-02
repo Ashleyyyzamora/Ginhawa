@@ -123,10 +123,10 @@ export function StationStatus({ device, now }) {
       icon: 'clock',
       ...(device.forecast
         ? {
-            // The hour the forecast values are for (sent by Open-Meteo); unknown for older readings.
-            label: 'Forecast for',
+            // The hour the values are for (sent by the data source); unknown for older readings.
+            label: 'Data for',
             value: r?.source_time ? fmtClock(r.source_time, now) : '—',
-            sub: `Hourly values (Open-Meteo) · fetched ${timeAgo(device.last_seen_at, now)}`,
+            sub: `Hourly values · updated ${timeAgo(device.last_seen_at, now)}`,
           }
         : {
             label: 'Particles measured',

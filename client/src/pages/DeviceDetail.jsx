@@ -8,7 +8,7 @@ import { HistoryChart, HourlyChart } from '../components/Charts.jsx';
 import Icon from '../components/Icon.jsx';
 import { HealthTips, HourlyStrip, StationHero, StationStatus } from '../components/StationHero.jsx';
 import { useUi } from '../components/ui.jsx';
-import { METRICS, aqiLevel, duration, fmtDateTime, stationState } from '../format.js';
+import { METRICS, aqiLevel, duration, fmtDateTime, shownLandmark, stationState } from '../format.js';
 
 const RANGES = [
   { key: '1h', label: '1H', ms: 3600e3, bucket: 'raw' },
@@ -133,7 +133,7 @@ export default function DeviceDetail() {
     <>
       <PageHeader
         title={device.name}
-        subtitle={device.landmark}
+        subtitle={shownLandmark(device)}
         back="/"
         action={
           device.can_manage && (
@@ -246,6 +246,12 @@ export default function DeviceDetail() {
         <p className="muted small">Joined {fmtDateTime(device.created_at)}</p>
         <button className="btn" onClick={exportCsv}><Icon name="download" size={18} /> Download last 30 days (CSV)</button>
       </section>
+      {device.forecast && (
+        // Required credit for the data licence (CC BY 4.0); kept small, only on this station's page.
+        <p className="muted small data-credit">
+          Air-quality data: <a href="https://open-meteo.com" target="_blank" rel="noreferrer">Open-Meteo.com</a> (CC BY 4.0)
+        </p>
+      )}
       </>
       )}
     </>

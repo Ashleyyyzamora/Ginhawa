@@ -58,15 +58,15 @@ export const METRICS = {
   // Gases below come from the Open-Meteo forecast station (the SEN55 sensor does not measure them).
   no2: {
     label: 'NO₂', unit: 'µg/m³', digits: 1,
-    about: 'Nitrogen dioxide, mostly from vehicle engines; the main part of NOx. This is a forecast for the area (Open-Meteo), not a sensor reading. WHO guideline: 25 µg/m³ averaged over a day.',
+    about: 'Nitrogen dioxide, mostly from vehicle engines; the main part of NOx. Hourly value for the area. WHO guideline: 25 µg/m³ averaged over a day.',
   },
   co: {
     label: 'CO', unit: 'µg/m³', digits: 0,
-    about: 'Carbon monoxide, from traffic and burning (cooking fires, trash). This is a forecast for the area (Open-Meteo), not a sensor reading. WHO guideline: 4,000 µg/m³ (4 mg/m³) averaged over a day.',
+    about: 'Carbon monoxide, from traffic and burning (cooking fires, trash). Hourly value for the area. WHO guideline: 4,000 µg/m³ (4 mg/m³) averaged over a day.',
   },
   o3: {
     label: 'O₃', unit: 'µg/m³', digits: 1,
-    about: 'Ground-level ozone, formed when sunlight reacts with traffic pollution; usually highest in the afternoon. This is a forecast for the area (Open-Meteo), not a sensor reading. WHO guideline: 100 µg/m³ averaged over 8 hours.',
+    about: 'Ground-level ozone, formed when sunlight reacts with traffic pollution; usually highest in the afternoon. Hourly value for the area. WHO guideline: 100 µg/m³ averaged over 8 hours.',
   },
   temperature: {
     label: 'Temperature', unit: '°C', digits: 1,
@@ -111,15 +111,19 @@ export function stationState(device, now = Date.now()) {
   return { key: 'live', label: 'Live' };
 }
 
-// The landmark the server gives the forecast station; the source line on its card says the same.
+// The landmark the server gives the reference (Open-Meteo) station; the app doesn't show it.
 export const FORECAST_LANDMARK = 'Open-Meteo forecast data';
+export const shownLandmark = (device) => (device.landmark === FORECAST_LANDMARK ? null : device.landmark);
 
-/** Where a station's numbers come from, and the time they apply to (null when unknown). */
-export function dataSource(device) {
+/**
+ * The time a station's numbers apply to, as shown on its card: "Measured 2:14 PM" for sensors,
+ * "Hourly data for 2:00 PM" for the reference station (its values are hourly). Null when unknown.
+ */
+export function dataTimeText(device, now = Date.now()) {
   const r = device.latest;
-  return device.forecast
-    ? { label: 'Open-Meteo forecast', timeLabel: 'for', time: r?.source_time ?? null }
-    : { label: 'Ginhawa sensor', timeLabel: 'measured', time: r?.pm_recorded_at ?? r?.recorded_at ?? null };
+  if (device.forecast) return r?.source_time ? `Hourly data for ${fmtClock(r.source_time, now)}` : 'Hourly data';
+  const t = r?.pm_recorded_at ?? r?.recorded_at;
+  return t ? `Measured ${fmtClock(t, now)}` : null;
 }
 
 /** Three pollutants per card, fixed per source so a gap really means a missing value. */

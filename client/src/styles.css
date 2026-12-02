@@ -42,7 +42,7 @@
   --shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 14px rgb(0 0 0 / 0.04);
   --shadow-lg: 0 10px 30px rgb(0 0 0 / 0.14);
   --tint: 18%;   /* how strongly station cards take their level colour */
-  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Space Grotesk Variable', -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI', Roboto, sans-serif;
   font-size: 16px;
   line-height: 1.45;
 }
@@ -219,6 +219,8 @@ pre { background: var(--surface-2); padding: 12px; border-radius: 10px; overflow
 .plain-list, .device-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
 .section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .station-footer { flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.data-credit { margin: -4px 4px 0; text-align: center; font-size: 0.75rem; }
+.data-credit a { color: inherit; text-decoration: underline; }
 .danger-zone { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 35%, transparent); }
 
 /* Tinted card surface used by the overview and station cards */
@@ -249,7 +251,7 @@ pre { background: var(--surface-2); padding: 12px; border-radius: 10px; overflow
   min-width: 0; min-height: 62px; display: flex; flex-direction: column; justify-content: center; gap: 2px;
   background: color-mix(in srgb, var(--surface) 70%, transparent); border-radius: 14px; padding: 10px 12px;
 }
-.overview-stats > div:last-child { grid-column: 1 / -1; }
+.overview-stats > .overview-worst-row { grid-column: 1 / -1; }
 .overview-stats dt { font-size: 0.72rem; color: var(--text-secondary); }
 .overview-stats dd { margin: 0; font-weight: 700; font-size: 1.2rem; font-variant-numeric: tabular-nums; }
 .overview-worst { font-size: 0.98rem !important; min-width: 0; }

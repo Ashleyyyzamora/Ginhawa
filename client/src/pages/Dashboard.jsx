@@ -6,7 +6,7 @@ import { ConnectionPill, PageHeader, ThemeToggle } from '../components/Layout.js
 import AqiScale from '../components/AqiScale.jsx';
 import Icon from '../components/Icon.jsx';
 import {
-  FORECAST_LANDMARK, METRICS, aqiLevel, cardMetrics, dataSource, fmtClock, fmtMetric, indexStatus, isOnline, levelInfo,
+  METRICS, aqiLevel, cardMetrics, dataTimeText, fmtClock, fmtMetric, indexStatus, isOnline, levelInfo, shownLandmark,
   stationState, timeAgo,
 } from '../format.js';
 
@@ -80,20 +80,19 @@ function Overview({ devices, now, lastSyncAt, syncing }) {
           <dt>Active alerts</dt>
           <dd className={alerts ? 'text-danger' : ''}>{alerts}</dd>
         </div>
-        <div className="overview-worst-row">
-          <dt>{withAqi.length > 1 ? 'Worst station' : 'Station'}</dt>
-          <dd className="overview-worst">
-            {worst ? (
+        {/* Only useful when there is something to compare: shown once 2+ stations report. */}
+        {withAqi.length > 1 && (
+          <div className="overview-worst-row">
+            <dt>Worst station</dt>
+            <dd className="overview-worst">
               <Link to={`/devices/${worst.id}`}>
                 <span className="truncate">{worst.name}</span>
                 <span className="overview-worst-aqi">AQI {aqi}</span>
                 <Chevron />
               </Link>
-            ) : (
-              <span className="muted">No live readings</span>
-            )}
-          </dd>
-        </div>
+            </dd>
+          </div>
+        )}
       </dl>
       <p className="overview-sync muted">
         {syncing ? 'Updating…' : lastSyncAt ? `Last updated ${timeAgo(lastSyncAt, now)}` : 'Not updated yet'}
@@ -128,8 +127,8 @@ function StationCard({ d, now }) {
   const aqi = d.latest?.aqi ?? null;
   const level = aqiLevel(aqi);
   const info = levelInfo(level);
-  const source = dataSource(d);
-  const landmark = d.forecast && d.landmark === FORECAST_LANDMARK ? null : d.landmark;
+  const timeText = dataTimeText(d, now);
+  const landmark = shownLandmark(d);
   return (
     <Link to={`/devices/${d.id}`} className={`station-card lvl-${level ?? 'none'} state-${state.key}`}>
       <div className="station-card-top">
@@ -164,10 +163,7 @@ function StationCard({ d, now }) {
         </div>
       ) : (
         <>
-          <p className="station-card-source">
-            <span>{source.label}</span>
-            {source.time && <span> · {source.timeLabel} {fmtClock(source.time, now)}</span>}
-          </p>
+          {timeText && <p className="station-card-source">{timeText}</p>}
           <div className="pollutants">
             {cardMetrics(d).map((m) => <Pollutant key={m} metric={m} value={d.latest?.[m] ?? null} />)}
           </div>

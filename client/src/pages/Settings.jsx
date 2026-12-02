@@ -10,7 +10,7 @@ import { API_BASE, api } from '../api.js';
 
 // Shown until the team writes its own text. **word** is shown in bold; a new line starts a new paragraph.
 const DEFAULT_ABOUT = [
-  "**AQI** is calculated from PM2.5 using the US EPA 2024 breakpoints, and a station's colour and category follow its AQI.",
+  "**AQI** is calculated from PM2.5 using the EPA 2024 breakpoints, and a station's colour and category follow its AQI.",
   '**VOC** and **NOx** are shown as an index, where 100 (VOC) and 1 (NOx) are the normal level for that spot; higher means more gas than usual, and they have their own status and alerts.',
   "**NO₂**, **CO** and **O₃** are in µg/m³, with the WHO guideline in each reading's info.",
 ].join('\n');

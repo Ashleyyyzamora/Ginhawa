@@ -340,10 +340,17 @@ pre { background: var(--surface-2); padding: 12px; border-radius: 10px; overflow
   backdrop-filter: blur(22px) saturate(190%) brightness(1.04); -webkit-backdrop-filter: blur(22px) saturate(190%) brightness(1.04);
 }
 /*
- * Refraction (Chrome / Android only, see LiquidGlassFilter in Layout.jsx): the glass bends what's
- * behind it near its edges, like a real lens. Other browsers keep the frosted glass above.
+ * Scroll edge (like iOS): content softly blurs and fades as it slides toward the tab bar, so no
+ * sharp text shows around or under the glass. Sits just below the bar, above the page.
  */
-:root.refract:not(.lite) .tabbar { backdrop-filter: url(#lg-refract); -webkit-backdrop-filter: url(#lg-refract); }
+.edge-fade {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 29; pointer-events: none;
+  height: calc(120px + env(safe-area-inset-bottom));
+  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--bg) 60%, transparent));
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 60%); mask-image: linear-gradient(to bottom, transparent, #000 60%);
+}
+:root.lite .edge-fade { backdrop-filter: none; -webkit-backdrop-filter: none; }
 /* sheen: light falling on the curved top of the glass */
 .tabbar::before {
   content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
@@ -386,6 +393,7 @@ pre { background: var(--surface-2); padding: 12px; border-radius: 10px; overflow
 /* People who turn on "reduce transparency" (or browsers without blur) get solid bars and no lines. */
 @media (prefers-reduced-transparency: reduce) {
   .tabbar, .navbar-compact, .pill, .nav-btn, .icon-btn { background: var(--surface); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .edge-fade { backdrop-filter: none; -webkit-backdrop-filter: none; background: linear-gradient(to bottom, transparent, var(--bg)); }
   .shell::after { display: none; }
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -793,9 +801,6 @@ details > * + * { margin-top: 8px; }
 .setup-block { display: flex; flex-direction: column; gap: 8px; }
 .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .setup-hint { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--brand); }
-@media (min-width: 520px) {
-  .tabbar { border-left: 1px solid var(--border); border-right: 1px solid var(--border); border-radius: 18px 18px 0 0; }
-}
 .toggle-row { display: flex; align-items: flex-start; gap: 10px; font-weight: 500; }
 .toggle-row input { width: 20px; height: 20px; margin-top: 2px; flex: none; accent-color: var(--brand); }
 .admin-link { text-align: center; font-size: 0.8rem; margin-top: 4px; }

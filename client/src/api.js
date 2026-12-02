@@ -59,5 +59,9 @@ export const api = {
 
   alerts: (params = {}) => request(`/alerts?${new URLSearchParams(params)}`),
   ackAlert: (id) => request(`/alerts/${id}/ack`, { method: 'POST' }),
+
+  // "About the readings" in Settings: public text, edited by the team (empty text = default).
+  aboutText: () => request('/settings/about'),
+  saveAboutText: (text) => request('/settings/about', { method: 'PUT', body: { text } }),
 };
 

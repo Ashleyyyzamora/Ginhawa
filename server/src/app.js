@@ -8,6 +8,7 @@ import enrollRouter from './routes/enroll.js';
 import devicesRouter from './routes/devices.js';
 import alertRoutes from './routes/alerts.js';
 import ingestRouter from './routes/ingest.js';
+import settingsRoutes from './routes/settings.js';
 import { errorHandler, notFound } from './http.js';
 
 export function createApp(realtime) {
@@ -27,6 +28,7 @@ export function createApp(realtime) {
   api.use('/devices', devicesRouter(realtime));
   api.use('/alerts', alertRoutes);
   api.use('/ingest', ingestRouter(realtime));
+  api.use('/settings', settingsRoutes);
 
   app.use('/api/v1', api);
   app.use(notFound);

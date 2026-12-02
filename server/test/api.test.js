@@ -286,3 +286,17 @@ test('duty-cycled PM is carried forward; battery, network and GPS are stored', o
   assert.equal(patched.body.device.longitude, 120.05);
   assert.equal((await api(`/devices/${id}`, { method: 'PATCH', token, body: { latitude: 10.08 } })).status, 400);
 });
+
+test('"About the readings" text: anyone reads it, only the team edits it', opts, async () => {
+  const token = await adminToken();
+  assert.deepEqual((await api('/settings/about')).body, { text: null, updated_at: null });
+  assert.equal((await api('/settings/about', { method: 'PUT', body: { text: 'Hi' } })).status, 401);
+  const saved = await api('/settings/about', { method: 'PUT', token, body: { text: '  **AQI** from PM2.5.\nSecond line  ' } });
+  assert.equal(saved.status, 200);
+  assert.equal(saved.body.text, '**AQI** from PM2.5.\nSecond line');
+  assert.equal((await api('/settings/about')).body.text, '**AQI** from PM2.5.\nSecond line');
+  assert.equal((await api('/settings/about', { method: 'PUT', token, body: { text: 'x'.repeat(2001) } })).status, 400);
+  // Empty text goes back to the app's default.
+  assert.equal((await api('/settings/about', { method: 'PUT', token, body: { text: '   ' } })).body.text, null);
+  assert.equal((await api('/settings/about')).body.text, null);
+});

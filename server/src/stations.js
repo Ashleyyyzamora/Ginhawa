@@ -1,6 +1,6 @@
 import { query } from './db.js';
 import { config } from './config.js';
-import { withCarriedPm, withSummary } from './readings.js';
+import { prevPmSql, withCarriedPm, withSummary, withTrend } from './readings.js';
 
 // Hardware ID of the station fed from the Open-Meteo forecast (see reference.js).
 export const REFERENCE_CHIP = 'OPEN-METEO';
@@ -11,12 +11,13 @@ export const DEVICE_SELECT = `
       ORDER BY r.recorded_at DESC LIMIT 1) AS latest,
     (SELECT to_jsonb(p) FROM (SELECT pm1, pm25, pm4, pm10, recorded_at FROM readings r
       WHERE r.device_id = d.id AND r.pm25 IS NOT NULL ORDER BY r.recorded_at DESC LIMIT 1) p) AS latest_pm,
+    (SELECT to_jsonb(p) FROM (${prevPmSql('d.id')}) p) AS prev_pm,
     (SELECT count(*)::int FROM alerts a WHERE a.device_id = d.id AND a.resolved_at IS NULL) AS open_alerts
   FROM devices d`;
 
 /** Public shape of a station (never includes the key hash; the chip ID only for the team). */
 export function serializeDevice(row, admin = false) {
-  const { api_key_hash, chip_id, latest, latest_pm, open_alerts, ...device } = row;
+  const { api_key_hash, chip_id, latest, latest_pm, prev_pm, open_alerts, ...device } = row;
   const lastSeen = device.last_seen_at ? new Date(device.last_seen_at).getTime() : 0;
   const forecast = chip_id === REFERENCE_CHIP; // values come from a forecast model, not a sensor
   return {
@@ -27,7 +28,8 @@ export function serializeDevice(row, admin = false) {
     // How often new data is expected, and when the station counts as offline (for the app's status).
     expected_interval_s: forecast ? Math.round(config.reference.intervalMs / 1000) : config.sensorIntervalSeconds,
     offline_after_s: config.offlineAfterSeconds,
-    latest: withSummary(withCarriedPm(latest ?? null, latest_pm)),
+    // AQI and its change over about the last hour (trend).
+    latest: withTrend(withSummary(withCarriedPm(latest ?? null, latest_pm)), prev_pm),
     open_alerts: open_alerts ?? 0,
     can_manage: admin,
   };

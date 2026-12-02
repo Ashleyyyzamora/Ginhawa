@@ -76,6 +76,8 @@ test('reference station is created with 48 h of history, then keeps the current 
   assert.ok(events.some((e) => e.type === 'device_created'));
   const reading = events.filter((e) => e.type === 'reading').at(-1).reading;
   assert.equal(reading.aqi, 115); // 41.3 µg/m³ PM2.5 → US AQI 115, unhealthy for sensitive groups
+  // Trend: compared with the previous forecast hour (8 µg/m³ → AQI 44), not with readings from this hour.
+  assert.deepEqual(reading.trend, { change: 71, previous_aqi: 44, since: new Date(hourNow - 3600e3).toISOString() });
   // PM2.5 above the station's 35.4 threshold opens an alert, like a real sensor would.
   assert.ok(events.some((e) => e.type === 'alert' && e.alert.metric === 'pm25'));
 

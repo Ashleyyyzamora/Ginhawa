@@ -4,6 +4,7 @@ import { useAdmin } from '../auth.jsx';
 import { useLive, useNow } from '../live.jsx';
 import { ConnectionPill, PageHeader, ThemeToggle } from '../components/Layout.jsx';
 import AqiScale from '../components/AqiScale.jsx';
+import AqiTrend from '../components/AqiTrend.jsx';
 import Icon from '../components/Icon.jsx';
 import { usePageTint } from '../tint.js';
 import {
@@ -62,6 +63,7 @@ function Overview({ devices, now, lastSyncAt, syncing }) {
         <div className="overview-main">
           <p className="overview-eyebrow">{withAqi.length > 1 ? 'Worst air right now' : 'Air right now'}</p>
           <h2 className="overview-title">{title}</h2>
+          {worst && <AqiTrend reading={worst.latest} />}
         </div>
         {aqi != null && (
           <div className="overview-aqi">
@@ -172,6 +174,7 @@ function StationCard({ d, now }) {
             <span className="level-pill">
               <span className="swatch" aria-hidden="true" /> {info.label}
             </span>
+            {state.key !== 'offline' && <AqiTrend reading={d.latest} />}
             <Chevron />
           </div>
         </>

@@ -440,6 +440,7 @@ pre { background: var(--surface-2); padding: 12px; border-radius: 10px; overflow
 .overview-main { min-width: 0; }
 .overview-eyebrow { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-secondary); }
 .overview-title { font-size: 1.6rem; line-height: 1.15; margin: 4px 0 0; letter-spacing: -0.02em; }
+.overview-main .trend { margin-top: 8px; }
 .overview-aqi { display: flex; flex-direction: column; align-items: flex-end; flex: none; }
 .overview-aqi-num { font-size: 3rem; font-weight: 300; line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
 .overview-aqi-unit { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.08em; color: var(--text-secondary); }
@@ -528,6 +529,12 @@ pre { background: var(--surface-2); padding: 12px; border-radius: 10px; overflow
 .station-card-bottom { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 0.82rem; }
 .station-card-metrics { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .station-card-metrics b { color: var(--text); font-weight: 600; }
+/* AQI trend ("Up 3 in the last hour"): up is worse air, down is better */
+.trend { display: inline-flex; align-items: center; gap: 5px; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); white-space: nowrap; }
+.trend svg { flex: none; }
+.trend-up { color: var(--danger); }
+.trend-down { color: var(--success); }
+.aqi-hero .trend { color: inherit; padding: 4px 10px 4px 8px; border-radius: 999px; background: color-mix(in srgb, currentColor 14%, transparent); }
 .level-pill { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; padding: 4px 10px 4px 8px; border-radius: 999px; background: color-mix(in srgb, var(--surface) 75%, transparent); }
 .alert-chip { display: inline-flex; align-items: center; gap: 3px; font-size: 0.72rem; font-weight: 700; color: var(--danger-ink); background: var(--danger); padding: 2px 7px; border-radius: 999px; flex: none; }
 .status-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--text-secondary); vertical-align: middle; margin-right: 2px; }
@@ -557,7 +564,8 @@ pre { background: var(--surface-2); padding: 12px; border-radius: 10px; overflow
 .aqi-hero-reading { display: flex; flex-direction: column; }
 .aqi-hero-num { font-size: 4.6rem; font-weight: 200; line-height: 0.95; letter-spacing: -0.05em; font-variant-numeric: tabular-nums; }
 .aqi-hero-unit { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.1em; opacity: 0.85; }
-.aqi-hero-cat { font-size: 1.35rem; font-weight: 700; line-height: 1.15; text-align: right; max-width: 60%; letter-spacing: -0.01em; }
+.aqi-hero-cat { font-size: 1.35rem; font-weight: 700; line-height: 1.15; text-align: right; letter-spacing: -0.01em; }
+.aqi-hero-side { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; max-width: 60%; }
 .aqi-hero-details { display: flex; flex-direction: column; gap: 6px; font-size: 0.9rem; }
 .aqi-hero-weather { display: flex; gap: 14px; flex-wrap: wrap; opacity: 0.92; }
 .aqi-hero-weather > span { display: inline-flex; align-items: center; gap: 4px; }

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import AqiScale from './AqiScale.jsx';
 import Icon from './Icon.jsx';
+import AqiTrend from './AqiTrend.jsx';
 import {
   HEALTH_TIPS, METRICS, aqiLevel, batteryPercent, fmtClock, fmtMetric, fmtTime, levelInfo, mainPollutant, pm25Level,
   pm25ToAqi, timeAgo,
@@ -21,7 +22,10 @@ export function StationHero({ reading, state, lastSeen, now }) {
           <span className="aqi-hero-num">{reading?.aqi ?? '—'}</span>
           <span className="aqi-hero-unit">AQI</span>
         </div>
-        <div className="aqi-hero-cat">{info.label}</div>
+        <div className="aqi-hero-side">
+          <div className="aqi-hero-cat">{info.label}</div>
+          {state.key !== 'offline' && <AqiTrend reading={reading} />}
+        </div>
       </div>
       <div className="aqi-hero-details">
         {main && (

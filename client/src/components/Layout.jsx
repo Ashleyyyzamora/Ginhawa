@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useLive } from '../live.jsx';
 import Icon from './Icon.jsx';
+import Backdrop from './Backdrop.jsx';
 import { useTheme } from '../theme.js';
 
 const PULL_TRIGGER = 64;
@@ -15,6 +16,7 @@ export default function Layout() {
     { to: '/alerts', icon: 'bell', label: 'Alerts', badge: openAlerts },
     { to: '/settings', icon: 'gear', label: 'Settings' },
   ];
+  const activeTab = tabs.findIndex((t) => (t.end ? location.pathname === t.to : location.pathname.startsWith(t.to)));
 
   // Pull-to-refresh (touch only): drag down from the top of the page.
   const [pull, setPull] = useState(0);
@@ -40,6 +42,7 @@ export default function Layout() {
 
   return (
     <div className="shell">
+      <Backdrop />
       <div
         className={`ptr ${refreshing ? 'ptr-spinning' : ''}`}
         style={{ height: pull, opacity: Math.min(1, pull / PULL_TRIGGER) }}
@@ -51,7 +54,9 @@ export default function Layout() {
       <main className="content" key={location.pathname} onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd}>
         <Outlet />
       </main>
-      <nav className="tabbar" aria-label="Main" style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}>
+      <nav className="tabbar" aria-label="Main" style={{ '--tabs': tabs.length, gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}>
+        {/* Liquid-glass "lens" that slides to the selected tab (hidden on pages without a tab, e.g. a station). */}
+        <span className="tab-lens" aria-hidden="true" style={{ '--i': Math.max(0, activeTab), opacity: activeTab < 0 ? 0 : 1 }} />
         {tabs.map((t) => (
           <NavLink key={t.to} to={t.to} end={t.end} className="tab">
             <span className="tab-icon">

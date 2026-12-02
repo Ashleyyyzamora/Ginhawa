@@ -5,7 +5,7 @@ import { nameFromGps } from './geocode.js';
 // Numeric columns of a reading (averaged in history queries, exported to CSV).
 export const METRICS = [
   'pm1', 'pm25', 'pm4', 'pm10', 'voc_index', 'nox_index', 'temperature', 'humidity',
-  'battery_voltage', 'battery_current',
+  'battery_voltage', 'battery_current', 'no2', 'co', 'o3',
 ];
 export const PM_FIELDS = ['pm1', 'pm25', 'pm4', 'pm10'];
 

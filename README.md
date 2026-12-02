@@ -25,8 +25,8 @@ command to load sample data.
 **Admin:** Settings → Admin login, with `ADMIN_PASSCODE` from `.env`.
 
 **Air quality before a sensor is installed:** set `REFERENCE_LATITUDE` and `REFERENCE_LONGITUDE` in
-`.env` (optionally `REFERENCE_NAME`). The app then shows a station with PM2.5, PM10, temperature and
-humidity for that position from the [Open-Meteo](https://open-meteo.com) forecast model (CC BY 4.0),
+`.env` (optionally `REFERENCE_NAME`). The app then shows a station with PM2.5, PM10, NO₂, CO, O₃,
+temperature and humidity for that position from the [Open-Meteo](https://open-meteo.com) forecast model (CC BY 4.0),
 updated every few minutes. Remove the two values to turn it off.
 
 **Phone on the same Wi-Fi:** put the computer's IP address in `.env`

@@ -17,11 +17,11 @@ before(async () => {
     res.setHeader('content-type', 'application/json');
     const aq = url.pathname.includes('air');
     if (url.searchParams.has('current')) {
-      res.end(JSON.stringify({ current: aq ? { pm2_5: 41.26, pm10: 50.4 } : { temperature_2m: 29.4, relative_humidity_2m: 74 } }));
+      res.end(JSON.stringify({ current: aq ? { pm2_5: 41.26, pm10: 50.4, nitrogen_dioxide: 18.44, carbon_monoxide: 231.7, ozone: 52.06 } : { temperature_2m: 29.4, relative_humidity_2m: 74 } }));
     } else {
       res.end(JSON.stringify({
         hourly: aq
-          ? { time: hours, pm2_5: hours.map(() => 8), pm10: hours.map(() => 12) }
+          ? { time: hours, pm2_5: hours.map(() => 8), pm10: hours.map(() => 12), nitrogen_dioxide: hours.map(() => 5), carbon_monoxide: hours.map(() => 150), ozone: hours.map(() => 40) }
           : { time: hours, temperature_2m: hours.map(() => 27), relative_humidity_2m: hours.map(() => 80) },
       }));
     }
@@ -67,6 +67,8 @@ test('reference station is created with 48 h of history, then keeps the current 
   assert.equal(latest.pm25, 41.3);
   assert.equal(latest.humidity, 74);
   assert.equal(latest.voc_index, null);
+  assert.deepEqual([latest.no2, latest.co, latest.o3], [18.4, 232, 52.1]);
+  assert.deepEqual([readings[0].no2, readings[0].co, readings[0].o3], [5, 150, 40]);
   assert.ok(events.some((e) => e.type === 'device_created'));
   const reading = events.filter((e) => e.type === 'reading').at(-1).reading;
   assert.equal(reading.aqi, 115); // 41.3 µg/m³ PM2.5 → US AQI 115, unhealthy for sensitive groups

@@ -75,7 +75,7 @@ function Overview({ devices, now }) {
 }
 
 // Shown on each station card: the first three values the station reports.
-const CARD_METRICS = [['pm25', 'PM2.5'], ['voc_index', 'VOC'], ['nox_index', 'NOx'], ['pm10', 'PM10']];
+const CARD_METRICS = [['pm25', 'PM2.5'], ['voc_index', 'VOC'], ['nox_index', 'NOx'], ['pm10', 'PM10'], ['no2', 'NO₂']];
 
 export default function Dashboard() {
   const { isAdmin } = useAdmin();

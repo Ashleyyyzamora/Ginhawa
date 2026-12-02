@@ -51,6 +51,19 @@ export const METRICS = {
     about: 'Nitrogen oxides, mainly from vehicle engines and burning. 1 is the normal level for this spot; higher values usually mean traffic or idling vehicles nearby.',
     scale: [[0, '1–20 Normal'], [1, '21–150 Elevated'], [3, '151–300 High'], [4, '301–500 Very high']],
   },
+  // Gases below come from the Open-Meteo forecast station (the SEN55 sensor does not measure them).
+  no2: {
+    label: 'NO₂', unit: 'µg/m³', digits: 1,
+    about: 'Nitrogen dioxide, mostly from vehicle engines; the main part of NOx. This is a forecast for the area (Open-Meteo), not a sensor reading. WHO guideline: 25 µg/m³ averaged over a day.',
+  },
+  co: {
+    label: 'CO', unit: 'µg/m³', digits: 0,
+    about: 'Carbon monoxide, from traffic and burning (cooking fires, trash). This is a forecast for the area (Open-Meteo), not a sensor reading. WHO guideline: 4,000 µg/m³ (4 mg/m³) averaged over a day.',
+  },
+  o3: {
+    label: 'O₃', unit: 'µg/m³', digits: 1,
+    about: 'Ground-level ozone, formed when sunlight reacts with traffic pollution; usually highest in the afternoon. This is a forecast for the area (Open-Meteo), not a sensor reading. WHO guideline: 100 µg/m³ averaged over 8 hours.',
+  },
   temperature: {
     label: 'Temperature', unit: '°C', digits: 1,
     about: 'Air temperature at the sensor. Heat plus crowding makes pollution feel worse and can affect sensitive people.',
@@ -163,7 +176,10 @@ export const HEALTH_TIPS = [
 ];
 
 /** Where a value sits on a metric's scale (0..1) for the small gauges on reading tiles. */
-export const GAUGE_MAX = { pm1: 150, pm25: 150, pm4: 200, pm10: 250, voc_index: 500, nox_index: 500, temperature: 45, humidity: 100 };
+export const GAUGE_MAX = {
+  pm1: 150, pm25: 150, pm4: 200, pm10: 250, voc_index: 500, nox_index: 500,
+  no2: 200, co: 10000, o3: 240, temperature: 45, humidity: 100,
+};
 
 // Approximate state of charge of a 1-cell Li-ion pack (18650 cells in parallel) from its voltage.
 // Voltage reads a little high while charging and low under load, so this is a guide, not a gauge.

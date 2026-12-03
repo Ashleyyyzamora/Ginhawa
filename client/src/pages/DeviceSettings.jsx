@@ -4,11 +4,12 @@ import { api } from '../api.js';
 import { useLive } from '../live.jsx';
 import { PageHeader } from '../components/Layout.jsx';
 import { useUi } from '../components/ui.jsx';
+import Icon from '../components/Icon.jsx';
 
 const FIELDS = ['name', 'landmark', 'pm25_threshold', 'voc_threshold', 'nox_threshold'];
 const THRESHOLDS = ['pm25_threshold', 'voc_threshold', 'nox_threshold'];
 
-// Team only (admin passcode): rename a station, set its thresholds, or remove it.
+// Team only (admin passcode): rename a station, set its location and thresholds, or remove it.
 export default function DeviceSettings() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -18,15 +19,44 @@ export default function DeviceSettings() {
   const [form, setForm] = useState(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
+  const [locating, setLocating] = useState(false);
 
   useEffect(() => {
-    if (device && !form) setForm({ ...Object.fromEntries(FIELDS.map((f) => [f, device[f] ?? ''])), name_from_gps: device.name_from_gps });
+    if (device && !form) {
+      setForm({
+        ...Object.fromEntries(FIELDS.map((f) => [f, device[f] ?? ''])),
+        name_from_gps: device.name_from_gps,
+        latitude: device.latitude ?? '',
+        longitude: device.longitude ?? '',
+      });
+    }
   }, [device, form]);
 
   if (device && !device.can_manage) return <Navigate to={`/devices/${id}`} replace />;
   if (!device || !form) return <PageHeader title="Settings" back={`/devices/${id}`} />;
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+
+  // Fills in where this phone is (stand next to the station). Browsers ask for permission first.
+  const useHere = () => {
+    if (!navigator.geolocation) {
+      toast("This browser can't share a location. Type the coordinates instead.", { tone: 'danger' });
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLocating(false);
+        setForm((f) => ({ ...f, latitude: pos.coords.latitude.toFixed(6), longitude: pos.coords.longitude.toFixed(6) }));
+        toast(`Location filled in (accurate to about ${Math.round(pos.coords.accuracy)} m). Tap Save to keep it.`);
+      },
+      () => {
+        setLocating(false);
+        toast("Couldn't get this phone's location. Allow location access, or type the coordinates.", { tone: 'danger' });
+      },
+      { enableHighAccuracy: true, timeout: 20000 },
+    );
+  };
 
   const save = async (e) => {
     e.preventDefault();
@@ -35,6 +65,16 @@ export default function DeviceSettings() {
     try {
       const body = { name: form.name, landmark: form.landmark || null, name_from_gps: form.name_from_gps };
       for (const f of THRESHOLDS) if (form[f] !== '') body[f] = Number(form[f]);
+      const lat = String(form.latitude).trim();
+      const lon = String(form.longitude).trim();
+      if (!lat !== !lon) throw new Error('Enter both latitude and longitude, or leave both empty.');
+      const newLat = lat ? Number(lat) : null;
+      const newLon = lon ? Number(lon) : null;
+      if (lat && !(Math.abs(newLat) <= 90 && Math.abs(newLon) <= 180)) throw new Error('Latitude must be -90 to 90 and longitude -180 to 180.');
+      if (newLat !== (device.latitude ?? null) || newLon !== (device.longitude ?? null)) {
+        body.latitude = newLat;
+        body.longitude = newLon;
+      }
       await api.updateDevice(id, body);
       await refresh();
       toast('Station saved');
@@ -83,12 +123,24 @@ export default function DeviceSettings() {
         <label className="toggle-row">
           <input type="checkbox" checked={form.name_from_gps} onChange={(e) => setForm({ ...form, name_from_gps: e.target.checked })} />
           <span>
-            Name it from its GPS location
+            Name it from its location
             <span className="muted small" style={{ display: 'block', fontWeight: 400 }}>
-              The station is named after its barangay automatically, and renamed if it is moved. Typing a name turns this off.
+              The station is named after the barangay at its location below, and renamed if you move it. Typing a name turns this off.
             </span>
           </span>
         </label>
+        <h2>Location</h2>
+        <p className="muted small">
+          Where the station is mounted, shown on its page. Stand next to the station and tap the button, or type the
+          coordinates (e.g. from Google Maps).
+        </p>
+        <button type="button" className="btn" onClick={useHere} disabled={locating}>
+          <Icon name="pin" size={18} /> {locating ? 'Finding your location…' : "Use this phone's location"}
+        </button>
+        <div className="form-row">
+          <label>Latitude<input inputMode="decimal" value={form.latitude} onChange={set('latitude')} placeholder="e.g. 14.599512" /></label>
+          <label>Longitude<input inputMode="decimal" value={form.longitude} onChange={set('longitude')} placeholder="e.g. 120.984222" /></label>
+        </div>
         <h2>Alert thresholds</h2>
         <p className="muted small">An alert opens when the latest reading goes above a threshold and closes when it drops back.</p>
         <label>

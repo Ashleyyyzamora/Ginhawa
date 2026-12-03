@@ -1,8 +1,17 @@
 // Copy this file to config.h and fill in your values. config.h is git-ignored.
 #pragma once
 
+// Wi-Fi is set up from a phone, no reflashing needed: when no saved network is in range (or the BOOT
+// button is held for 3 s) the station opens the hotspot "Ginhawa-Setup-XXXX" for SETUP_PORTAL_MS.
+// Join it, pick a network, type its password, Save. The station remembers up to 5 networks.
+// Optional: one network to save right away when flashing (leave "your-wifi" to skip).
 #define WIFI_SSID      "your-wifi"
 #define WIFI_PASSWORD  "your-wifi-password"
+
+// Password of the setup hotspot (8+ characters), so passers-by can't change the station's Wi-Fi.
+// "" makes the hotspot open.
+#define SETUP_PASSWORD   "change-this-password"
+#define SETUP_PORTAL_MS  300000   // the hotspot closes 5 minutes after it was last used
 
 // Base URL of the Ginhawa server, WITHOUT a trailing slash.
 //   Through the Cloudflare tunnel (permanent address):  "https://ginhawa.site"
@@ -15,8 +24,8 @@
 // keeps in flash memory. No per-station setup in the app is needed.
 #define ENROLL_SECRET  "paste-ENROLL_SECRET-from-.env"
 
-// Optional fixed name and landmark. Leave both "" to have the station named automatically after the
-// barangay at its GPS position (the team can still rename it in the app).
+// Optional fixed name and landmark. Leave both "" to name the station in the app: set its location in
+// the station's settings and it is named after the barangay there (or type a name).
 #define STATION_NAME      ""
 #define STATION_LANDMARK  ""
 
@@ -37,8 +46,8 @@
 // If it is not found at start-up, battery data is simply omitted.
 #define INA219_ADDR       0x40
 
-// ---- SIMCom A7670SA breakout (4G LTE + GNSS, 3.3 V logic) on UART2 ----
-// Set LTE_ENABLED to 0 if the station has no modem (then there is no LTE fallback and no GPS).
+// ---- SIMCom A7670SA breakout (4G LTE, 3.3 V logic) on UART2 ----
+// Set LTE_ENABLED to 0 if the station has no modem (then there is no LTE fallback).
 #define LTE_ENABLED     1
 #define LTE_RX_PIN      16   // ESP32 RX2  <- module TXD
 #define LTE_TX_PIN      17   // ESP32 TX2  -> module RXD
@@ -47,13 +56,4 @@
 #define LTE_MIN_BATTERY_V  3.5       // below this the modem is not started (it needs >= 3.4 V)
 #define WIFI_RETRY_MS   600000       // while on LTE, try Wi-Fi again every 10 minutes
 
-// GPS uses the GNSS receiver built into the A7670SA (GNSS antenna on the module's GNSS connector).
-#define GPS_ENABLED     1
-#define GPS_INTERVAL_MS 900000  // look for a fix every 15 minutes
-#define GPS_TIMEOUT_MS  120000  // give up after 2 minutes (e.g. mounted under a roof)
-
-// Optional status LEDs (-1 = none; the compact station has none). Green = good, both = moderate, red = unhealthy.
-// Pins used above: 4, 16, 17, 21, 22 (I2C). Avoid strapping pins 0, 2, 5, 12, 15 and flash pins 6-11.
-#define LED_RED_PIN    -1
-#define LED_GREEN_PIN  -1
-#define BUZZER_PIN     -1
+// Pins in use: 4, 16, 17 (modem), 21, 22 (I2C), 0 (BOOT button, Wi-Fi setup).

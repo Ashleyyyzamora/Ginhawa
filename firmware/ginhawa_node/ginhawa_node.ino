@@ -1,22 +1,25 @@
 /*
  * Ginhawa monitoring station: ESP32 DevKit V1 (ESP32-WROOM-32) + Sensirion SEN55 + INA219
- *   + SIMCom A7670SA 4G LTE module with built-in GNSS (GPS), on 3 x 18650 Li-ion cells (1S3P).
+ *   + SIMCom A7670SA 4G LTE module, on 3 x 18650 Li-ion cells (1S3P).
  *
  * Power-saving schedule:
  *   - VOC index, NOx index, temperature and humidity: sampled every second
  *   - particles (PM1.0/2.5/4.0/10): the SEN55 fan and laser run 1 minute in every 5;
  *     the first 30 s after start-up are discarded, the rest are averaged
  *   - every minute: average the samples, read battery voltage/current, and upload
- *   - GPS (GNSS in the A7670SA): every 15 minutes the modem and its GNSS receiver are switched on
- *     for up to 2 minutes, then off again
- *   - LTE: the modem is used for uploads only when Wi-Fi is unavailable
+ *   - LTE: the modem is used for uploads only when no saved Wi-Fi network is in range
+ *
+ * Wi-Fi is set up from a phone, no reflashing needed (see wifi_setup.h): the station opens the
+ * hotspot "Ginhawa-Setup-XXXX" for a few minutes after power-on when no saved network is in range,
+ * or when the BOOT button is held for 3 seconds. It remembers up to 5 networks.
+ * The station's location is set by the team in the app (station settings).
  *
  * Wiring:
  *   SEN55 pin 1 VDD -> 5 V boost, pin 2 GND, pin 3 SDA -> GPIO21, pin 4 SCL -> GPIO22,
  *   pin 5 SEL -> GND (I2C), pin 6 NC; 4.7 kΩ pull-ups from SDA/SCL to 3.3 V.
  *   INA219 on the same I2C bus (0x40), in series with the battery (+ = charging).
  *   A7670SA: TXD -> GPIO16, RXD <- GPIO17, PWRKEY <- GPIO4, VBAT from the battery rail,
- *   LTE antenna on MAIN and GNSS antenna on GNSS. No status LEDs.
+ *   LTE antenna on MAIN (no GNSS antenna). No status LEDs. BOOT button (GPIO0) opens the Wi-Fi setup.
  *
  * Libraries (Arduino Library Manager):
  *   "Sensirion I2C SEN5X" (+ "Sensirion Core"), "Adafruit INA219", "ArduinoJson" v7
@@ -27,8 +30,7 @@
  *   which is kept in flash (Preferences). If the server ever rejects the key, it enrolls again.
  * Upload: POST {API_BASE_URL}/api/v1/ingest with header X-Device-Key, JSON
  *   {"readings":[{recorded_at, pm1..pm10 (only when measured), voc_index, nox_index,
- *                 temperature, humidity, battery_voltage, battery_current, network,
- *                 latitude/longitude (only when a new GPS fix was obtained)}]}
+ *                 temperature, humidity, battery_voltage, battery_current, network}]}
  * Readings are buffered while offline and sent as one batch when the connection returns.
  */
 #include <Arduino.h>
@@ -44,13 +46,13 @@
 #include <Preferences.h>
 #include "config.h"
 #include "lte.h"
+#include "wifi_setup.h"
 
 static const size_t MAX_BUFFER = 240;  // 4 hours at one reading per minute
 
 struct Reading {
   time_t ts;  // 0 when the clock wasn't synced yet: the server then uses its own time
   float pm1, pm25, pm4, pm10, voc, nox, temp, rh, battV, battA;
-  double lat, lon;  // NaN when no new GPS fix in this minute
 };
 
 SensirionI2CSen5x sen5x;
@@ -70,11 +72,6 @@ Acc aPm1, aPm25, aPm4, aPm10, aVoc, aNox, aTemp, aRh, aV, aA;
 unsigned long lastReport = 0, lastSample = 0, pmStartedAt = 0;
 bool pmOn = false;
 
-bool gpsOn = false;  // GNSS receiver in the A7670SA is running
-float lastBattV = NAN;  // last averaged battery voltage
-unsigned long gpsStartedAt = 0, lastGpsRun = 0, lastGpsPoll = 0;
-double fixLat = NAN, fixLon = NAN;  // new fix waiting to be attached to the next reading
-
 Preferences prefs;
 String deviceKey;  // issued by the server at enrollment, stored in flash
 
@@ -83,23 +80,19 @@ unsigned long lastWifiTry = 0;
 
 // ---------------------------------------------------------------- helpers
 
-void setLed(int level) {
-  if (LED_RED_PIN >= 0) digitalWrite(LED_RED_PIN, level >= 1 ? HIGH : LOW);
-  if (LED_GREEN_PIN >= 0) digitalWrite(LED_GREEN_PIN, level <= 1 ? HIGH : LOW);  // both on = moderate
-  if (BUZZER_PIN >= 0) digitalWrite(BUZZER_PIN, level >= 3 ? HIGH : LOW);
-}
-
-void ensureWifi() {
-  if (WiFi.status() == WL_CONNECTED) return;
-  Serial.printf("Connecting to %s", WIFI_SSID);
-  WiFi.mode(WIFI_STA);
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-  for (int i = 0; i < 40 && WiFi.status() != WL_CONNECTED; i++) { delay(250); Serial.print('.'); }
-  Serial.println(WiFi.status() == WL_CONNECTED ? " connected, IP " + WiFi.localIP().toString() : " failed");
-  if (WiFi.status() == WL_CONNECTED) configTime(0, 0, "pool.ntp.org", "time.google.com");  // UTC
-}
-
 bool clockSynced() { return time(nullptr) > 1700000000; }
+
+// Internet time (UTC) whenever the station is on Wi-Fi.
+void syncClockOverWifi() { configTime(0, 0, "pool.ntp.org", "time.google.com"); }
+
+// No Wi-Fi: take the time from the mobile network instead (if the carrier sends it).
+void syncClockOverLte() {
+  time_t t;
+  if (clockSynced() || !lte::up() || !lte::networkTime(t)) return;
+  struct timeval tv = {t, 0};
+  settimeofday(&tv, nullptr);
+  Serial.println("Clock set from the mobile network");
+}
 
 void addField(JsonObject o, const char *key, float v, int digits) {
   if (!isnan(v)) o[key] = serialized(String(v, digits));
@@ -111,52 +104,6 @@ void setPm(bool on) {
   if (err) Serial.printf("SEN55 mode change error %u\n", err);
   pmOn = on;
   if (on) pmStartedAt = millis();
-}
-
-// ---------------------------------------------------------------- GPS (GNSS in the A7670SA)
-
-void stopGps() {
-  lte::gnssOff();
-  gpsOn = false;
-  if (!onLte) lte::down();  // the modem is only kept on while uploads go over LTE
-}
-
-// Called every loop: every GPS_INTERVAL_MS, switch the modem's GNSS on, poll it every 2 s until there is
-// a fix or GPS_TIMEOUT_MS has passed, then switch it off. Sampling continues in between.
-void serviceGps(unsigned long now) {
-  if (!GPS_ENABLED || !LTE_ENABLED) return;
-  if (!gpsOn) {
-    if (lastGpsRun != 0 && now - lastGpsRun < GPS_INTERVAL_MS) return;
-    lastGpsRun = now ? now : 1;
-    if (!isnan(lastBattV) && lastBattV < LTE_MIN_BATTERY_V) return;  // too low to start the modem
-    if (!lte::powerOn()) return;
-    lte::gnssOn();
-    gpsOn = true;
-    gpsStartedAt = lastGpsPoll = now;
-    return;
-  }
-  if (now - lastGpsPoll < 2000) return;
-  lastGpsPoll = now;
-  double lat, lon;
-  String date, tm;
-  if (lte::gnssRead(lat, lon, date, tm)) {
-    fixLat = lat;
-    fixLon = lon;
-    if (!clockSynced() && date.length() == 6 && tm.length() >= 6) {  // no NTP (e.g. on LTE): use GPS time
-      struct tm t = {};
-      t.tm_mday = date.substring(0, 2).toInt(); t.tm_mon = date.substring(2, 4).toInt() - 1;
-      t.tm_year = date.substring(4, 6).toInt() + 100;
-      t.tm_hour = tm.substring(0, 2).toInt(); t.tm_min = tm.substring(2, 4).toInt(); t.tm_sec = tm.substring(4, 6).toInt();
-      setenv("TZ", "UTC0", 1); tzset();
-      struct timeval tv = {mktime(&t), 0};
-      settimeofday(&tv, nullptr);
-    }
-    Serial.printf("GPS fix %.6f, %.6f\n", fixLat, fixLon);
-    stopGps();
-  } else if (now - gpsStartedAt >= GPS_TIMEOUT_MS) {
-    Serial.println("GPS: no fix, keeping the last known location");
-    stopGps();
-  }
 }
 
 // ---------------------------------------------------------------- upload
@@ -182,10 +129,6 @@ String buildBody(const char *network) {
     addField(o, "humidity", r.rh, 1);
     addField(o, "battery_voltage", r.battV, 3);
     addField(o, "battery_current", r.battA, 3);
-    if (!isnan(r.lat) && !isnan(r.lon)) {
-      o["latitude"] = serialized(String(r.lat, 6));
-      o["longitude"] = serialized(String(r.lon, 6));
-    }
     o["network"] = network;
   }
   String body;
@@ -246,24 +189,27 @@ bool upload(float battV) {
   if (buffered == 0) return true;
   unsigned long now = millis();
 
-  // Wi-Fi first. While on LTE, only retry Wi-Fi every WIFI_RETRY_MS (joining costs power).
-  if (!onLte || now - lastWifiTry >= WIFI_RETRY_MS) {
+  // Wi-Fi first. While on LTE, only look for Wi-Fi every WIFI_RETRY_MS (searching costs power), unless a
+  // network was just added from the setup page.
+  bool wifiNow = wifisetup::connected();
+  if (!wifiNow && (!onLte || now - lastWifiTry >= WIFI_RETRY_MS)) {
     lastWifiTry = now;
-    ensureWifi();
-    if (WiFi.status() == WL_CONNECTED) {
-      if (onLte && !gpsOn) { Serial.println("Wi-Fi is back: LTE modem off"); lte::down(); }
-      onLte = false;
-    } else if (LTE_ENABLED) {
-      WiFi.disconnect(true);
-      WiFi.mode(WIFI_OFF);  // don't keep the radio searching
-      onLte = true;
-    }
+    wifiNow = wifisetup::connect();
+    if (wifiNow) syncClockOverWifi();
+  }
+  if (wifiNow) {
+    if (onLte) { Serial.println("Wi-Fi is back: LTE modem off"); lte::down(); }
+    onLte = false;
+  } else if (LTE_ENABLED && !onLte) {
+    wifisetup::sleepRadio();  // don't keep the radio searching (stays on while the setup hotspot is open)
+    onLte = true;
   }
 
   if (onLte && !isnan(battV) && battV < LTE_MIN_BATTERY_V) {
     Serial.printf("Battery %.2f V: too low to start the LTE modem, keeping readings\n", battV);
     return false;
   }
+  if (onLte) syncClockOverLte();
   if (deviceKey.length() == 0 && !enroll()) return false;  // readings stay buffered
 
   String resp;
@@ -274,7 +220,6 @@ bool upload(float battV) {
     if (!deserializeJson(res, resp)) {
       Serial.printf("Uploaded %u reading(s) over %s: %s\n", (unsigned)buffered, onLte ? "LTE" : "Wi-Fi",
                     (const char *)(res["status"]["category"] | "?"));
-      setLed(res["status"]["level"] | 0);
     }
     buffered = 0;
     return true;
@@ -292,7 +237,6 @@ bool upload(float battV) {
 
 void setup() {
   Serial.begin(115200);
-  for (int pin : {LED_RED_PIN, LED_GREEN_PIN, BUZZER_PIN}) if (pin >= 0) pinMode(pin, OUTPUT);
 
   Wire.begin();  // SDA 21, SCL 22
   sen5x.begin(Wire);
@@ -300,7 +244,7 @@ void setup() {
   sen5x.setTemperatureOffsetSimple(2.0);  // enclosure heat; tune against a thermometer
   setPm(true);                            // start with a particle window
 
-  if (LTE_ENABLED) lte::begin();  // also provides GPS
+  if (LTE_ENABLED) lte::begin();
 
   prefs.begin("ginhawa", false);
   deviceKey = prefs.getString("key", "");
@@ -309,7 +253,9 @@ void setup() {
   haveIna = ina219.begin();
   if (!haveIna) Serial.println("INA219 not found: battery data will be omitted");
 
-  ensureWifi();
+  wifisetup::begin("Ginhawa-Setup-" + chipId().substring(8));
+  if (wifisetup::connect()) syncClockOverWifi();
+  else wifisetup::openPortal();  // no saved network in range: let someone add one from a phone
   Serial.println("Ginhawa station ready. VOC/NOx need a few minutes to warm up after power-on.");
 }
 
@@ -320,7 +266,7 @@ void loop() {
   bool wantPm = (now % PM_CYCLE_MS) < PM_ON_MS;
   if (wantPm != pmOn) setPm(wantPm);
 
-  serviceGps(now);
+  wifisetup::loop();  // setup page and BOOT button
 
   if (now - lastSample >= 1000) {
     lastSample = now;
@@ -345,11 +291,9 @@ void loop() {
         buffered--;
       }
       buffer[buffered++] = {clockSynced() ? time(nullptr) : 0, aPm1.avg(), aPm25.avg(), aPm4.avg(), aPm10.avg(),
-                            aVoc.avg(), aNox.avg(), aTemp.avg(), aRh.avg(), aV.avg(), aA.avg(), fixLat, fixLon};
-      fixLat = fixLon = NAN;
+                            aVoc.avg(), aNox.avg(), aTemp.avg(), aRh.avg(), aV.avg(), aA.avg()};
     }
     float battV = aV.avg();
-    if (!isnan(battV)) lastBattV = battV;
     aPm1 = aPm25 = aPm4 = aPm10 = aVoc = aNox = aTemp = aRh = aV = aA = Acc();
     upload(battV);
   }

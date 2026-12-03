@@ -132,8 +132,9 @@ function AdminSection() {
         <button className="row row-button row-danger" onClick={() => { signOut(); toast('Logged out'); }}>Log out</button>
       </div>
       <p className="group-footer">
-        Open a station and tap ⚙ to rename it, set its alert thresholds or remove it. To add a station, flash the
-        Ginhawa firmware onto it and switch it on: it joins and names itself from its GPS location.
+        Open a station and tap ⚙ to rename it, set its location and alert thresholds, or remove it. To add a station,
+        flash the Ginhawa firmware onto it and switch it on: it joins by itself. Then set its location in its settings
+        and it is named after the barangay there.
       </p>
     </section>
   );

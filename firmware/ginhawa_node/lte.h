@@ -121,8 +121,16 @@ void down() {
 int post(const String &url, const String &body, const String &header, String &response) {
   if (!up()) return -1;
   cmd("AT+HTTPTERM", "OK", 1000);  // clear a session left open by an earlier failure
+  if (url.startsWith("https://")) {
+    // SSL context 0: any TLS version, no certificate check (like Wi-Fi without ROOT_CA_PEM), and
+    // SNI on, which Cloudflare and most hosts need to know which site the station wants.
+    cmd("AT+CSSLCFG=\"sslversion\",0,4");
+    cmd("AT+CSSLCFG=\"authmode\",0,0");
+    cmd("AT+CSSLCFG=\"enableSNI\",0,1");
+  }
   if (!cmd("AT+HTTPINIT")) return -1;
   cmd("AT+HTTPPARA=\"URL\",\"" + url + "\"");
+  if (url.startsWith("https://")) cmd("AT+HTTPPARA=\"SSLCFG\",0");
   cmd("AT+HTTPPARA=\"CONTENT\",\"application/json\"");
   cmd("AT+HTTPPARA=\"USERDATA\",\"" + header + "\"");
   int status = -1;

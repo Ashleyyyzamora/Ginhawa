@@ -5,10 +5,10 @@
 #define WIFI_PASSWORD  "your-wifi-password"
 
 // Base URL of the Ginhawa server, WITHOUT a trailing slash.
-//   Docker on your laptop:   "https://192.168.1.20"   (set SITE_ADDRESS/DEFAULT_SNI in .env to that IP)
-//   Deployed with a domain:  "https://ginhawa.example.com"
+//   Through the Cloudflare tunnel (permanent address):  "https://ginhawa.site"
+//   Docker on your laptop, same Wi-Fi only:  "https://192.168.1.20"   (set SITE_ADDRESS/DEFAULT_SNI in .env to that IP)
 // The LTE fallback reaches the server over the internet, so it needs a public address (domain or VPS).
-#define API_BASE_URL   "https://192.168.1.20"
+#define API_BASE_URL   "https://ginhawa.site"
 
 // Team secret: the same value as ENROLL_SECRET in the server's .env, and the same for every station.
 // On first power-on the station uses it to add itself to the app and receives its own key, which it
@@ -20,8 +20,10 @@
 #define STATION_NAME      ""
 #define STATION_LANDMARK  ""
 
-// Leave empty ("") to skip certificate checks, fine for a LAN demo with Caddy's self-signed
-// certificate. For a real domain, paste the root CA PEM (e.g. ISRG Root X1 for Let's Encrypt).
+// Leave empty ("") to skip certificate checks: the connection is still encrypted, only the server's
+// certificate isn't verified. Fine for a LAN demo and for the Cloudflare tunnel, where Cloudflare can
+// switch between certificate authorities (a pinned root would then break uploads).
+// To verify anyway, paste the root CA PEM of the certificate your domain currently uses.
 #define ROOT_CA_PEM    ""
 
 // How often to average and upload a reading (ms). VOC, NOx, temperature and humidity

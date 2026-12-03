@@ -1,10 +1,17 @@
 {
+  "id": "/",
   "name": "Ginhawa Air Quality",
   "short_name": "Ginhawa",
   "description": "Real-time PM2.5, VOC and NOx monitoring for high foot-traffic areas",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#f6f7f5",
-  "theme_color": "#0f766e",
-  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+  "background_color": "#f2f3ef",
+  "theme_color": "#f2f3ef",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
 }

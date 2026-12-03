@@ -1,8 +1,10 @@
-// 4G LTE fallback and GNSS (GPS) through a SIMCom A7670SA module (the GNSS version), using the module's built-in HTTP(S)
-// AT commands (AT+HTTPINIT / HTTPPARA / HTTPDATA / HTTPACTION / HTTPREAD).
+// 4G LTE fallback through a SIMCom A7670SA module, using the module's built-in HTTP(S) AT commands
+// (AT+HTTPINIT / HTTPPARA / HTTPDATA / HTTPACTION / HTTPREAD). It also gives the station the time
+// (from the mobile network) when there is no Wi-Fi to get it from the internet.
 // Bench-test with the exact breakout you buy: command replies can differ between firmware versions.
 #pragma once
 #include <Arduino.h>
+#include <time.h>
 #include "config.h"
 
 namespace lte {
@@ -40,7 +42,7 @@ void begin() {
   at.begin(115200, SERIAL_8N1, LTE_RX_PIN, LTE_TX_PIN);
 }
 
-// Power the modem on (no network needed: also used for GNSS while the station is on Wi-Fi).
+// Power the modem on.
 bool powerOn() {
   if (powered) return true;
   if (!cmd("AT", "OK", 500)) {
@@ -51,6 +53,7 @@ bool powerOn() {
   }
   powered = true;
   cmd("ATE0");
+  cmd("AT+CTZU=1");  // keep the clock updated from the mobile network
   cmd(String("AT+CGDCONT=1,\"IP\",\"") + LTE_APN + "\"");
   return true;
 }
@@ -68,45 +71,28 @@ bool up() {
   return false;
 }
 
-// ---- GNSS (built into the A7670SA) ----
-
-void gnssOn() {
-  cmd("AT+CVAUXS=1");                          // power an active GNSS antenna (ignored if not supported)
-  cmd("AT+CGNSSPWR=1", "OK", 5000);            // the receiver reports "+CGNSSPWR: READY!" when it is up
-}
-
-void gnssOff() { cmd("AT+CGNSSPWR=0", "OK", 3000); }
-
-// ddmm.mmmm (NMEA style) -> decimal degrees
-double nmeaToDeg(const String &v, const String &hemi) {
-  double x = v.toDouble();
-  int deg = (int)(x / 100);
-  double d = deg + (x - deg * 100) / 60.0;
-  return (hemi == "S" || hemi == "W") ? -d : d;
-}
-
-// One position query. Returns true with lat/lon (and UTC date/time "ddmmyy","hhmmss") once there is a fix.
-// Reply: +CGPSINFO: 1000.000000,N,12000.000000,E,021026,061530.0,25.0,0.0,0  (empty fields = no fix yet)
-bool gnssRead(double &lat, double &lon, String &date, String &time) {
+// Time from the mobile network (if the carrier sends it), as UTC. False when the modem has no network time.
+// Reply: +CCLK: "26/12/03,15:04:05+32"  (local time; the last number is the time zone in quarter hours)
+bool networkTime(time_t &utc) {
   String r;
-  if (!cmd("AT+CGPSINFO", "OK", 2000, &r)) return false;
-  int p = r.indexOf("+CGPSINFO:");
+  if (!cmd("AT+CCLK?", "OK", 2000, &r)) return false;
+  int p = r.indexOf("+CCLK: \"");
   if (p < 0) return false;
-  String f[9];
-  int start = p + 10, n = 0;
-  for (int i = start; i <= (int)r.length() && n < 9; i++) {
-    if (i == (int)r.length() || r[i] == ',' || r[i] == '\r' || r[i] == '\n') {
-      f[n++] = r.substring(start, i);
-      start = i + 1;
-      if (i < (int)r.length() && (r[i] == '\r' || r[i] == '\n')) break;
-    }
-  }
-  for (auto &x : f) x.trim();
-  if (n < 6 || f[0].length() == 0 || f[2].length() == 0) return false;
-  lat = nmeaToDeg(f[0], f[1]);
-  lon = nmeaToDeg(f[2], f[3]);
-  date = f[4];
-  time = f[5];
+  String v = r.substring(p + 8);
+  if (v.length() < 20) return false;
+  struct tm t = {};
+  t.tm_year = v.substring(0, 2).toInt() + 100;
+  t.tm_mon = v.substring(3, 5).toInt() - 1;
+  t.tm_mday = v.substring(6, 8).toInt();
+  t.tm_hour = v.substring(9, 11).toInt();
+  t.tm_min = v.substring(12, 14).toInt();
+  t.tm_sec = v.substring(15, 17).toInt();
+  if (t.tm_year < 124) return false;  // before 2024: the modem's default, no network time yet
+  int zone = v.substring(18).toInt() * 15 * 60;
+  if (v[17] == '-') zone = -zone;
+  setenv("TZ", "UTC0", 1);
+  tzset();
+  utc = mktime(&t) - zone;
   return true;
 }
 

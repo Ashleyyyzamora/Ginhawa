@@ -814,7 +814,7 @@ details > * + * { margin-top: 8px; }
 .setup-block { display: flex; flex-direction: column; gap: 8px; }
 .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .setup-hint { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--brand); }
-.toggle-row { display: flex; align-items: flex-start; gap: 10px; font-weight: 500; }
+.toggle-row, .form .toggle-row { display: flex; flex-direction: row; align-items: flex-start; gap: 10px; font-weight: 500; }
 .toggle-row input { width: 20px; height: 20px; margin-top: 2px; flex: none; accent-color: var(--brand); }
 .admin-link { text-align: center; font-size: 0.8rem; margin-top: 4px; }
 .admin-link a { color: var(--text-secondary); text-decoration: underline; text-underline-offset: 3px; }

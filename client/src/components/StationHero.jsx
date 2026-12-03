@@ -120,8 +120,8 @@ export function StationStatus({ device, now }) {
     {
       icon: 'pin',
       label: 'Location',
-      value: hasFix ? `${device.latitude.toFixed(4)}, ${device.longitude.toFixed(4)}` : 'No fix yet',
-      sub: hasFix ? `Updated ${timeAgo(device.location_updated_at, now)}` : 'Set by the station\'s GPS',
+      value: hasFix ? `${device.latitude.toFixed(4)}, ${device.longitude.toFixed(4)}` : 'Not set',
+      sub: hasFix ? `Updated ${timeAgo(device.location_updated_at, now)}` : 'Not set yet (station settings)',
     },
     {
       icon: 'clock',

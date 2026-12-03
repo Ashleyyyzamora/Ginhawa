@@ -6,6 +6,7 @@ import { optionalAdmin } from '../auth.js';
 import { HttpError, isUuid } from '../http.js';
 import { METRICS } from '../readings.js';
 import { DEVICE_SELECT, serializeDevice } from '../stations.js';
+import { nameFromGps } from '../geocode.js';
 
 const BUCKETS = { '1m': 60, '5m': 300, '15m': 900, '1h': 3600, '6h': 21600, '1d': 86400 };
 const MAX_POINTS = 500;
@@ -22,10 +23,10 @@ const updateSchema = z
     pm25_threshold: z.number().positive().max(1000),
     voc_threshold: z.number().positive().max(500),
     nox_threshold: z.number().positive().max(500),
-    // Manual location, for stations that cannot get a GPS fix (e.g. under a roof).
+    // Location set by the team (stations have no GPS of their own).
     latitude: z.number().min(-90).max(90).nullable(),
     longitude: z.number().min(-180).max(180).nullable(),
-    // true: name the station from its GPS position again (it becomes false when renamed by hand).
+    // true: name the station after the place at its location (it becomes false when renamed by hand).
     name_from_gps: z.boolean(),
   })
   .partial()
@@ -104,6 +105,13 @@ export default function devicesRouter(realtime) {
       );
     }
     const updated = serializeDevice(await loadDevice(req), req.admin);
+    // Named from its location: look up the place when the location is set, or when naming is switched on.
+    const turnedOn = body.name_from_gps === true && !device.name_from_gps;
+    if (updated.name_from_gps && updated.latitude != null && ('latitude' in body || turnedOn)) {
+      const fix = { latitude: updated.latitude, longitude: updated.longitude };
+      // Switched on without moving it: forget the old position so the place is looked up anyway.
+      nameFromGps({ ...device, name_from_gps: true, ...(turnedOn && { latitude: null, longitude: null }) }, fix, realtime);
+    }
     // Admin-only fields stay out of the broadcast, which goes to everyone.
     const { can_manage, chip_id, ...shared } = updated;
     realtime.broadcast({ type: 'device_updated', device: shared });

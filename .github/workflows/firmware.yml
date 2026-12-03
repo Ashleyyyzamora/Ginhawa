@@ -1,0 +1,42 @@
+# Compiles the station firmware (ESP32) whenever it changes, with the example settings, so a broken
+# sketch is caught before anyone flashes it. Nothing is uploaded to a station.
+name: Station firmware
+
+on:
+  push:
+    branches: [main]
+    paths: ['firmware/**', '.github/workflows/firmware.yml']
+  pull_request:
+    paths: ['firmware/**', '.github/workflows/firmware.yml']
+  workflow_dispatch:
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: arduino/setup-arduino-cli@v2
+
+      - name: Install the ESP32 boards and the libraries the sketch uses
+        run: |
+          arduino-cli config init
+          arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32
+          arduino-cli lib install "Sensirion I2C SEN5X" "Sensirion Core" "Adafruit INA219" "ArduinoJson"
+
+      - name: Compile (config.h is not in the repo, so the example settings are used)
+        run: |
+          cp firmware/ginhawa_node/config.example.h firmware/ginhawa_node/config.h
+          arduino-cli compile --fqbn esp32:esp32:esp32 --warnings default firmware/ginhawa_node 2>&1 | tee "$RUNNER_TEMP/build.log"
+
+      - name: Show compiler messages for the sketch
+        if: always()
+        run: |
+          [ -f "$RUNNER_TEMP/build.log" ] || exit 0
+          grep -E "ginhawa_node/[^:]+:[0-9]+:[0-9]+: (warning|error)" "$RUNNER_TEMP/build.log" | head -n 20 | while IFS= read -r line; do
+            case "$line" in *": error"*) echo "::error::$line" ;; *) echo "::warning::$line" ;; esac
+          done
+          grep -E "Sketch uses|Global variables use" "$RUNNER_TEMP/build.log" | while IFS= read -r line; do echo "::notice::$line"; done

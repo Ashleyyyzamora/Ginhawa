@@ -317,6 +317,24 @@ test('AQI trend: change since the reading about an hour before, also sent live',
   assert.equal((await trendOf()).change, 0);
 });
 
+test('a station without GPS is named after the place where the team sets its location', opts, async () => {
+  const token = await adminToken();
+  const { body: created } = await enroll('NOGPS1');
+  const id = created.device.id;
+  assert.match(created.device.name, /^New station \(/);
+  const ws = new WebSocket(wsUrl);
+  await nextMessage(ws, 'ready');
+  const renamed = nextMessage(ws, 'device_updated');
+  const patched = await api(`/devices/${id}`, { method: 'PATCH', token, body: { latitude: 10.0822, longitude: 120.0472 } });
+  assert.equal(patched.status, 200);
+  assert.equal(patched.body.device.latitude, 10.0822);
+  // The location update itself is broadcast first; the place name follows from the lookup.
+  let msg = await renamed;
+  if (msg.device.name.startsWith('New station')) msg = await nextMessage(ws, 'device_updated');
+  assert.match(msg.device.name, /^Barangay Carmen/);
+  ws.close();
+});
+
 test('"About the readings" text: anyone reads it, only the team edits it', opts, async () => {
   const token = await adminToken();
   assert.deepEqual((await api('/settings/about')).body, { text: null, updated_at: null });

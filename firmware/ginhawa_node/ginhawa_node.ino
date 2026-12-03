@@ -7,11 +7,13 @@
  *   - particles (PM1.0/2.5/4.0/10): the SEN55 fan and laser run 1 minute in every 5;
  *     the first 30 s after start-up are discarded, the rest are averaged
  *   - every minute: average the samples, read battery voltage/current, and upload
- *   - LTE: the modem is used for uploads only when no saved Wi-Fi network is in range
+ *   - LTE (optional, LTE_ENABLED): a modem is used for uploads only when no saved Wi-Fi network is in range;
+ *     without it, readings are kept (up to 4 hours) until Wi-Fi is back
  *
  * Wi-Fi is set up from a phone, no reflashing needed (see wifi_setup.h): the station opens the
  * hotspot "Ginhawa-Setup-XXXX" for a few minutes after power-on when no saved network is in range,
- * or when the BOOT button is held for 3 seconds. It remembers up to 5 networks.
+ * when the BOOT button is held for 3 seconds, and (Wi-Fi-only stations) after 15 minutes offline.
+ * It remembers up to 5 networks.
  * The station's location is set by the team in the app (station settings).
  *
  * Wiring:
@@ -77,6 +79,10 @@ String deviceKey;  // issued by the server at enrollment, stored in flash
 
 bool onLte = false;               // Wi-Fi was unavailable: uploads go through the LTE modem
 unsigned long lastWifiTry = 0;
+unsigned long lastWifiOk = 0, lastAutoSetup = 0;
+// Wi-Fi-only station that lost its network: open the setup hotspot again after this long offline
+// (and at most every SETUP_REOPEN_MS), so the Wi-Fi can be changed without opening the box.
+const unsigned long OFFLINE_SETUP_MS = 15UL * 60 * 1000, SETUP_REOPEN_MS = 30UL * 60 * 1000;
 
 // ---------------------------------------------------------------- helpers
 
@@ -192,14 +198,21 @@ bool upload(float battV) {
   // Wi-Fi first. While on LTE, only look for Wi-Fi every WIFI_RETRY_MS (searching costs power), unless a
   // network was just added from the setup page.
   bool wifiNow = wifisetup::connected();
-  if (!wifiNow && (!onLte || now - lastWifiTry >= WIFI_RETRY_MS)) {
+  // While the setup hotspot is open, leave the searching to the setup page (a scan would drop the phone).
+  if (!wifiNow && !wifisetup::portalActive() && (!onLte || now - lastWifiTry >= WIFI_RETRY_MS)) {
     lastWifiTry = now;
     wifiNow = wifisetup::connect();
     if (wifiNow) syncClockOverWifi();
   }
   if (wifiNow) {
+    lastWifiOk = now;
     if (onLte) { Serial.println("Wi-Fi is back: LTE modem off"); lte::down(); }
     onLte = false;
+  } else if (!LTE_ENABLED && now - lastWifiOk >= OFFLINE_SETUP_MS && !wifisetup::portalActive() &&
+             (lastAutoSetup == 0 || now - lastAutoSetup >= SETUP_REOPEN_MS)) {
+    lastAutoSetup = now;
+    Serial.println("No Wi-Fi for a while: opening the setup hotspot");
+    wifisetup::openPortal();
   } else if (LTE_ENABLED && !onLte) {
     wifisetup::sleepRadio();  // don't keep the radio searching (stays on while the setup hotspot is open)
     onLte = true;

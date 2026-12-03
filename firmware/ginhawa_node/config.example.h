@@ -46,9 +46,9 @@
 // If it is not found at start-up, battery data is simply omitted.
 #define INA219_ADDR       0x40
 
-// ---- SIMCom A7670SA breakout (4G LTE, 3.3 V logic) on UART2 ----
-// Set LTE_ENABLED to 0 if the station has no modem (then there is no LTE fallback).
-#define LTE_ENABLED     1
+// ---- Optional SIMCom A7670SA breakout (4G LTE, 3.3 V logic) on UART2 ----
+// 0 = Wi-Fi only (no modem fitted). 1 = a modem is wired as below and takes over when no Wi-Fi is in range.
+#define LTE_ENABLED     0
 #define LTE_RX_PIN      16   // ESP32 RX2  <- module TXD
 #define LTE_TX_PIN      17   // ESP32 TX2  -> module RXD
 #define LTE_PWRKEY_PIN   4   // -> module PWRKEY (through the breakout's transistor)
@@ -56,4 +56,4 @@
 #define LTE_MIN_BATTERY_V  3.5       // below this the modem is not started (it needs >= 3.4 V)
 #define WIFI_RETRY_MS   600000       // while on LTE, try Wi-Fi again every 10 minutes
 
-// Pins in use: 4, 16, 17 (modem), 21, 22 (I2C), 0 (BOOT button, Wi-Fi setup).
+// Pins in use: 21, 22 (I2C), 0 (BOOT button, Wi-Fi setup); 4, 16, 17 only with the modem.

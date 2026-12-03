@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { api } from '../api.js';
+import { api, isNativeApp } from '../api.js';
 import { useLive, useNow } from '../live.jsx';
 import { PageHeader } from '../components/Layout.jsx';
 import MetricTile from '../components/MetricTile.jsx';
@@ -247,7 +247,12 @@ export default function DeviceDetail() {
 
       <section className="card station-footer">
         <p className="muted small">Joined {fmtDateTime(device.created_at)}</p>
-        <button className="btn" onClick={exportCsv}><Icon name="download" size={18} /> Download last 30 days (CSV)</button>
+        {isNativeApp ? (
+          // Android's in-app browser can't save downloads; the website can.
+          <p className="muted small">To download the readings as a CSV file, open Ginhawa in a web browser.</p>
+        ) : (
+          <button className="btn" onClick={exportCsv}><Icon name="download" size={18} /> Download last 30 days (CSV)</button>
+        )}
       </section>
       {device.forecast && (
         // Required credit for the data licence (CC BY 4.0); kept small, only on this station's page.

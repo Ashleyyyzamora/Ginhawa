@@ -7,7 +7,8 @@ import Icon from '../components/Icon.jsx';
 import { useLive } from '../live.jsx';
 import { useTheme } from '../theme.js';
 import { useInstall } from '../install.js';
-import { API_BASE, api } from '../api.js';
+import { api, isNativeApp, serverLabel } from '../api.js';
+import { ServerForm } from '../components/ConnectServer.jsx';
 
 // Shown until the team writes its own text. **word** is shown in bold; a new line starts a new paragraph.
 const DEFAULT_ABOUT = [
@@ -141,7 +142,7 @@ function AdminSection() {
 /** "Install app": one tap where the browser allows it, otherwise the steps. Hidden once installed. */
 function InstallApp() {
   const { installed, canPrompt, ios, install } = useInstall();
-  if (installed) return null;
+  if (installed || isNativeApp) return null; // the Android app is already installed
   return (
     <section className="group">
       <h2 className="group-title">App</h2>
@@ -162,6 +163,27 @@ function InstallApp() {
       </div>
       <p className="group-footer">Puts Ginhawa on your home screen. It opens full screen, like any other app.</p>
     </section>
+  );
+}
+
+/** Where the app gets its data; the Android app can switch to another server address. */
+function ServerRow() {
+  const [editing, setEditing] = useState(false);
+  if (editing) {
+    return (
+      <div className="row-text">
+        <ServerForm submitLabel="Save" onCancel={() => setEditing(false)} />
+      </div>
+    );
+  }
+  return (
+    <div className="row">
+      <span>Server</span>
+      <span className="row-end">
+        <span className="muted truncate">{serverLabel()}</span>
+        {isNativeApp && <button className="link-btn" onClick={() => setEditing(true)}>Change</button>}
+      </span>
+    </div>
   );
 }
 
@@ -201,7 +223,7 @@ export default function Settings() {
         <h2 className="group-title">Network</h2>
         <div className="group-body">
           <div className="row"><span>Stations</span><span className="muted">{devices?.length ?? '—'}</span></div>
-          <div className="row"><span>Server</span><span className="muted truncate">{API_BASE || window.location.origin}</span></div>
+          <ServerRow />
         </div>
       </section>
 

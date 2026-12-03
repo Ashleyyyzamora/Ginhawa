@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Ginhawa</string>
+    <string name="title_activity_main">Ginhawa</string>
+    <string name="package_name">com.ginhawa.airquality</string>
+    <string name="custom_url_scheme">com.ginhawa.airquality</string>
+</resources>

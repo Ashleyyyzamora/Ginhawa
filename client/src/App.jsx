@@ -7,9 +7,12 @@ import DeviceSettings from './pages/DeviceSettings.jsx';
 import Alerts from './pages/Alerts.jsx';
 import Settings from './pages/Settings.jsx';
 import AdminLogin from './pages/AdminLogin.jsx';
+import ConnectServer from './components/ConnectServer.jsx';
+import { needsServer } from './api.js';
 
 // No sign-in needed: the app opens straight to the stations.
 export default function App() {
+  if (needsServer()) return <ConnectServer />; // Android app, first start
   return (
     <LiveProvider>
       <Routes>

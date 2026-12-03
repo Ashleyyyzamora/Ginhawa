@@ -1,0 +1,11 @@
+{
+  "appId": "com.ginhawa.airquality",
+  "appName": "Ginhawa",
+  "webDir": "dist",
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "native",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}

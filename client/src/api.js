@@ -1,9 +1,53 @@
-// REST client. By default the API is on the same origin (Caddy in production,
-// the Vite proxy in development). Set VITE_API_URL for e.g. a Capacitor build.
-export const API_BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
+import { Capacitor } from '@capacitor/core';
+
+// REST client. The website is served by the server itself (Caddy in production, the Vite proxy in
+// development), so it calls its own address. The Android app runs from files inside the phone, so
+// it needs the server's address: built in with VITE_API_URL, or entered in the app and saved on
+// the phone (connectServer).
+export const isNativeApp = Capacitor.isNativePlatform();
+const SERVER_KEY = 'ginhawa.server';
+const BUILT_IN = (import.meta.env.VITE_API_URL ?? '').trim().replace(/\/+$/, '');
+
+function savedServer() {
+  try {
+    return localStorage.getItem(SERVER_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+/** Base address for API calls; '' means this same site. */
+export const apiBase = () => (isNativeApp ? savedServer() || BUILT_IN : BUILT_IN);
+/** The server address to show people. */
+export const serverLabel = () => apiBase() || window.location.origin;
+/** True while the Android app doesn't know its server yet (first start). */
+export const needsServer = () => isNativeApp && !apiBase();
+
+/** Cleans up a typed address: "abc.example.com/" becomes "https://abc.example.com". */
+export function normalizeServer(input) {
+  let url = input.trim();
+  if (!/^https?:\/\//i.test(url)) url = `https://${url}`;
+  return new URL(url).origin; // throws for something that isn't an address
+}
+
+/** Checks that a Ginhawa server answers at this address, then saves it on the phone. */
+export async function connectServer(input) {
+  let url;
+  try {
+    url = normalizeServer(input);
+  } catch {
+    throw new Error("That doesn't look like a web address.");
+  }
+  const body = await fetch(`${url}/api/v1/health`, { signal: AbortSignal.timeout(10000) })
+    .then((res) => (res.ok ? res.json() : null))
+    .catch(() => null);
+  if (body?.status !== 'ok') throw new Error("Couldn't reach a Ginhawa server at that address. Check it and try again.");
+  localStorage.setItem(SERVER_KEY, url);
+  return url;
+}
 
 export function wsUrl() {
-  const base = API_BASE || window.location.origin;
+  const base = apiBase() || window.location.origin;
   return base.replace(/^http/, 'ws') + '/ws';
 }
 
@@ -26,7 +70,7 @@ export const setUnauthorizedHandler = (fn) => (onUnauthorized = fn);
 
 export async function request(path, { method = 'GET', body, raw = false } = {}) {
   const token = tokenStore.get();
-  const res = await fetch(`${API_BASE}/api/v1${path}`, {
+  const res = await fetch(`${apiBase()}/api/v1${path}`, {
     method,
     headers: {
       ...(body && { 'content-type': 'application/json' }),

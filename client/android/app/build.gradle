@@ -13,8 +13,9 @@ android {
     defaultConfig {
         applicationId "com.ginhawa.airquality"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // The GitHub build passes its run number, so every new APK installs over the old one.
+        versionCode((project.findProperty('versionCode') ?: '1') as Integer)
+        versionName "1.0.${project.findProperty('versionCode') ?: '1'}"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -22,10 +23,25 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // Release APKs are signed with the team's key (ANDROID_KEYSTORE_PATH, set by the GitHub build
+    // from a secret) so updates install over the app already on the phone. Without it they use
+    // the debug key, which is fine for a quick test.
+    def keystorePath = System.getenv('ANDROID_KEYSTORE_PATH')
+    signingConfigs {
+        if (keystorePath) {
+            team {
+                storeFile file(keystorePath)
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+            }
+        }
+    }
     buildTypes {
         release {
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig keystorePath ? signingConfigs.team : signingConfigs.debug
         }
     }
 }

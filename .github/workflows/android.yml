@@ -1,0 +1,91 @@
+# Builds the Android app (APK) and publishes it at a fixed download link:
+#   https://github.com/<owner>/<repo>/releases/download/android/Ginhawa.apk
+# Runs when the app changes on main. Pull requests get a test build under the "android-preview" tag.
+#
+# Optional repository settings (Settings → Secrets and variables → Actions):
+#   secret ANDROID_KEYSTORE  the team's signing key (base64 of a .jks file, alias "ginhawa").
+#                            Without it each build has a new key, and installing an update
+#                            needs the old app removed first.
+#   variable SERVER_URL      the server address built into the app (else the app asks for it).
+name: Android app
+
+on:
+  push:
+    branches: [main]
+    paths: ['client/**', '.github/workflows/android.yml']
+  pull_request:
+    paths: ['client/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write # to publish the download link (a release)
+
+concurrency:
+  group: android-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Build the app's screens and copy them into the Android project
+        working-directory: client
+        env:
+          VITE_API_URL: ${{ vars.SERVER_URL }}
+        run: |
+          npm ci
+          npm run build
+          npx cap sync android
+
+      - name: Signing key
+        env:
+          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE" ]; then
+            echo "$ANDROID_KEYSTORE" | base64 -d > "$RUNNER_TEMP/ginhawa.jks"
+            {
+              echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/ginhawa.jks"
+              echo "ANDROID_KEYSTORE_PASSWORD=ginhawa-app"
+              echo "ANDROID_KEY_ALIAS=ginhawa"
+            } >> "$GITHUB_ENV"
+          else
+            echo "::warning::No ANDROID_KEYSTORE secret: this APK has a temporary key, so installing it over an older Ginhawa app needs that app removed first."
+          fi
+
+      - name: Build the APK
+        working-directory: client/android
+        run: ./gradlew assembleRelease -PversionCode=${{ github.run_number }} --no-daemon 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+
+      - name: Show why the build failed
+        if: failure()
+        run: |
+          [ -f "$RUNNER_TEMP/gradle.log" ] || exit 0
+          msg=$(grep -v '^\s*at ' "$RUNNER_TEMP/gradle.log" | tail -n 60 | sed -e 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+          echo "::error title=Android build failed::$msg"
+
+      - name: Publish the download link
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIEW: ${{ github.event_name == 'pull_request' }}
+          TARGET: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          cp client/android/app/build/outputs/apk/release/app-release.apk Ginhawa.apk
+          if [ "$PREVIEW" = "true" ]; then tag=android-preview; flags=--prerelease; else tag=android; flags=--latest; fi
+          gh release delete "$tag" --cleanup-tag --yes || true
+          gh release create "$tag" Ginhawa.apk --target "$TARGET" $flags \
+            --title "Ginhawa Android app (build ${{ github.run_number }})" \
+            --notes "Download **Ginhawa.apk** below and open it on an Android phone. If the phone asks, allow installing apps from your browser."

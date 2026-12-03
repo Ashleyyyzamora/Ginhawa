@@ -6,8 +6,9 @@ import { ConnectionPill, PageHeader } from '../components/Layout.jsx';
 import Icon from '../components/Icon.jsx';
 import { useLive } from '../live.jsx';
 import { useTheme } from '../theme.js';
-import { useInstall } from '../install.js';
-import { API_BASE, api } from '../api.js';
+import { ANDROID_APP_URL, useInstall } from '../install.js';
+import { api, isNativeApp, serverLabel } from '../api.js';
+import { ServerForm } from '../components/ConnectServer.jsx';
 
 // Shown until the team writes its own text. **word** is shown in bold; a new line starts a new paragraph.
 const DEFAULT_ABOUT = [
@@ -138,30 +139,65 @@ function AdminSection() {
   );
 }
 
-/** "Install app": one tap where the browser allows it, otherwise the steps. Hidden once installed. */
+/**
+ * "Get the app": the Android app (APK download) on Android and computers; on iPhone, adding the
+ * website to the home screen (Apple allows no app downloads outside the App Store). Hidden inside
+ * the apps themselves.
+ */
 function InstallApp() {
-  const { installed, canPrompt, ios, install } = useInstall();
-  if (installed) return null;
+  const { installed, canPrompt, ios, android, install } = useInstall();
+  if (installed || isNativeApp) return null;
+  if (!ios) {
+    return (
+      <section className="group">
+        <h2 className="group-title">App</h2>
+        <div className="group-body">
+          <a className="row row-button install-btn" href={ANDROID_APP_URL}>
+            <Icon name="download" size={18} /> Download the Android app
+          </a>
+          {android && canPrompt && (
+            <button className="row row-button" onClick={install}>Or add this website to the home screen</button>
+          )}
+        </div>
+        <p className="group-footer">
+          {android
+            ? 'Open the downloaded file to install it. If your phone asks, allow installing apps from your browser.'
+            : 'Send this link to an Android phone to install the app. On iPhone, open this website in Safari and add it to the home screen.'}
+        </p>
+      </section>
+    );
+  }
   return (
     <section className="group">
       <h2 className="group-title">App</h2>
       <div className="group-body">
-        {canPrompt ? (
-          <button className="row row-button install-btn" onClick={install}>
-            <Icon name="download" size={18} /> Install Ginhawa
-          </button>
-        ) : ios ? (
-          <p className="row-text install-steps">
-            In Safari, tap <b>Share</b> (under <b>•••</b> on newer iPhones), then <b>Add to Home Screen</b>.
-          </p>
-        ) : (
-          <p className="row-text install-steps">
-            Open the browser menu (<b>⋮</b>) and tap <b>Install app</b> or <b>Add to Home screen</b>.
-          </p>
-        )}
+        <p className="row-text install-steps">
+          In Safari, tap <b>Share</b> (under <b>•••</b> on newer iPhones), then <b>Add to Home Screen</b>.
+        </p>
       </div>
       <p className="group-footer">Puts Ginhawa on your home screen. It opens full screen, like any other app.</p>
     </section>
+  );
+}
+
+/** Where the app gets its data; the Android app can switch to another server address. */
+function ServerRow() {
+  const [editing, setEditing] = useState(false);
+  if (editing) {
+    return (
+      <div className="row-text">
+        <ServerForm submitLabel="Save" onCancel={() => setEditing(false)} />
+      </div>
+    );
+  }
+  return (
+    <div className="row">
+      <span>Server</span>
+      <span className="row-end">
+        <span className="muted truncate">{serverLabel()}</span>
+        {isNativeApp && <button className="link-btn" onClick={() => setEditing(true)}>Change</button>}
+      </span>
+    </div>
   );
 }
 
@@ -201,7 +237,7 @@ export default function Settings() {
         <h2 className="group-title">Network</h2>
         <div className="group-body">
           <div className="row"><span>Stations</span><span className="muted">{devices?.length ?? '—'}</span></div>
-          <div className="row"><span>Server</span><span className="muted truncate">{API_BASE || window.location.origin}</span></div>
+          <ServerRow />
         </div>
       </section>
 

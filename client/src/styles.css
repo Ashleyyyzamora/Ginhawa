@@ -652,6 +652,9 @@ pre { background: var(--surface-2); padding: 12px; border-radius: 10px; overflow
 .row-button { justify-content: center; gap: 8px; font-weight: 600; }
 .install-btn { color: var(--brand); }
 .install-steps { font-size: 0.9rem; line-height: 1.45; }
+.row-end { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.link-btn { background: none; border: 0; padding: 4px 0; color: var(--brand); font: inherit; font-weight: 600; flex: none; }
+.server-form .btn-row { margin-top: 2px; }
 .row-button:active { background: var(--surface-2); }
 .row-danger { color: var(--danger); }
 .profile { display: flex; align-items: center; gap: 14px; background: var(--card); border-radius: 16px; box-shadow: var(--shadow); padding: 16px; }

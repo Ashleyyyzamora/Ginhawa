@@ -19,6 +19,10 @@ export function initInstall() {
   });
 }
 
+// Where the Android app (APK) is published by the GitHub build (.github/workflows/android.yml).
+export const ANDROID_APP_URL =
+  import.meta.env.VITE_ANDROID_APP_URL || 'https://github.com/Ashleyyyzamora/Ginhawa/releases/download/android/Ginhawa.apk';
+
 const standalone = () =>
   window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
 const iphone = () =>
@@ -26,7 +30,7 @@ const iphone = () =>
 
 /** Whether the app is already installed, can be installed with one tap, or needs the iPhone steps. */
 export function useInstall() {
-  const read = () => ({ installed: standalone(), canPrompt: deferred != null, ios: iphone() });
+  const read = () => ({ installed: standalone(), canPrompt: deferred != null, ios: iphone(), android: /Android/i.test(navigator.userAgent) });
   const [state, setState] = useState(read);
   useEffect(() => {
     const update = () => setState(read());

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
 
 // Theme preference: 'system' follows the phone; 'light' / 'dark' force a theme.
 // The choice is stored per browser and applied as <html data-theme="…">.
@@ -23,6 +24,11 @@ export function applyTheme(pref = getThemePref()) {
   if (pref === 'system') root.removeAttribute('data-theme');
   else root.setAttribute('data-theme', pref);
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLORS[resolvedTheme(pref)]);
+  // Android app: light status-bar icons on the dark theme, dark icons on the light one.
+  if (Capacitor.isNativePlatform()) {
+    const style = resolvedTheme(pref) === 'dark' ? SystemBarsStyle.Dark : SystemBarsStyle.Light;
+    SystemBars.setStyle({ style }).catch(() => {});
+  }
   for (const fn of listeners) fn();
 }
 

@@ -6,7 +6,7 @@
 #   secret ANDROID_KEYSTORE  the team's signing key (base64 of a .jks file, alias "ginhawa").
 #                            Without it each build has a new key, and installing an update
 #                            needs the old app removed first.
-#   variable SERVER_URL      the server address built into the app (else the app asks for it).
+#   variable SERVER_URL      the server address built into the app (default: https://ginhawa.site).
 name: Android app
 
 on:
@@ -45,7 +45,7 @@ jobs:
       - name: Build the app's screens and copy them into the Android project
         working-directory: client
         env:
-          VITE_API_URL: ${{ vars.SERVER_URL }}
+          VITE_API_URL: ${{ vars.SERVER_URL || 'https://ginhawa.site' }}
         run: |
           npm ci
           npm run build

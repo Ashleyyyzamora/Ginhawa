@@ -19,7 +19,8 @@
  * Wiring:
  *   SEN55 pin 1 VDD -> 5 V boost, pin 2 GND, pin 3 SDA -> GPIO21, pin 4 SCL -> GPIO22,
  *   pin 5 SEL -> GND (I2C), pin 6 NC; 4.7 kΩ pull-ups from SDA/SCL to 3.3 V.
- *   INA219 on the same I2C bus (0x40), in series with the battery (+ = charging).
+ *   INA219 on the same I2C bus (0x40), in the battery + line: VIN+ from the fuse (battery side), VIN- to the
+ *   station's + wire. It reads + while the battery drains, so the sign is flipped below (app: + = charging).
  *   A7670SA: TXD -> GPIO16, RXD <- GPIO17, PWRKEY <- GPIO4, VBAT from the battery rail,
  *   LTE antenna on MAIN (no GNSS antenna). No status LEDs. BOOT button (GPIO0) opens the Wi-Fi setup.
  *
@@ -292,7 +293,7 @@ void loop() {
     }
     if (haveIna) {
       aV.add(ina219.getBusVoltage_V() + ina219.getShuntVoltage_mV() / 1000.0);
-      aA.add(ina219.getCurrent_mA() / 1000.0);
+      aA.add(-ina219.getCurrent_mA() / 1000.0);  // + = charging (current into the battery), - = draining
     }
   }
 

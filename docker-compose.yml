@@ -84,6 +84,20 @@ services:
     depends_on:
       - web
 
+  # Permanent public address on your own domain, through a Cloudflare tunnel you create in the
+  # Cloudflare dashboard (see CLOUDFLARE_TUNNEL_TOKEN in .env.example). Start it with:
+  #   docker compose --profile cloudflare up -d
+  # It reconnects by itself and starts again with Docker after a restart of the computer.
+  cloudflare:
+    image: cloudflare/cloudflared:latest
+    profiles: ["cloudflare"]
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    restart: unless-stopped
+    depends_on:
+      - web
+
 volumes:
   pgdata:
   caddy_data:

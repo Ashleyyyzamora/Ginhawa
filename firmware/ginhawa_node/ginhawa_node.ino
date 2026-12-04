@@ -81,6 +81,7 @@ String deviceKey;  // issued by the server at enrollment, stored in flash
 bool onLte = false;               // Wi-Fi was unavailable: uploads go through the LTE modem
 unsigned long lastWifiTry = 0;
 unsigned long lastWifiOk = 0, lastAutoSetup = 0;
+unsigned long lastEnrollTry = 0;
 // Wi-Fi-only station that lost its network: open the setup hotspot again after this long offline
 // (and at most every SETUP_REOPEN_MS), so the Wi-Fi can be changed without opening the box.
 const unsigned long OFFLINE_SETUP_MS = 15UL * 60 * 1000, SETUP_REOPEN_MS = 30UL * 60 * 1000;
@@ -262,7 +263,7 @@ void setup() {
 
   prefs.begin("ginhawa", false);
   deviceKey = prefs.getString("key", "");
-  Serial.printf("Chip ID %s, %s\n", chipId().c_str(), deviceKey.length() ? "already enrolled" : "will enroll on first upload");
+  Serial.printf("Chip ID %s, %s\n", chipId().c_str(), deviceKey.length() ? "already enrolled" : "will join the app once on Wi-Fi");
 
   haveIna = ina219.begin();
   if (!haveIna) Serial.println("INA219 not found: battery data will be omitted");
@@ -281,6 +282,13 @@ void loop() {
   if (wantPm != pmOn) setPm(wantPm);
 
   wifisetup::loop();  // setup page and BOOT button
+
+  // Join the app as soon as there is Wi-Fi, before the first reading (e.g. no sensor fitted yet).
+  if (deviceKey.length() == 0 && !onLte && wifisetup::connected() &&
+      (lastEnrollTry == 0 || now - lastEnrollTry >= 60000)) {
+    lastEnrollTry = now;
+    enroll();
+  }
 
   if (now - lastSample >= 1000) {
     lastSample = now;

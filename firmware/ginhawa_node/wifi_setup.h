@@ -3,7 +3,8 @@
 //   - it opens by itself for SETUP_PORTAL_MS after power-on when no saved network is in range, and
 //   - any time the BOOT button on the ESP32 board is held for 3 seconds.
 // Join it with a phone: a sign-in page opens (or open http://192.168.4.1). Pick the network, type its
-// password and tap Save. Measuring and 4G uploads keep running while the hotspot is open.
+// password and tap Save. Measuring keeps running while the hotspot is open; readings taken while
+// offline are kept and uploaded once the station is back on Wi-Fi.
 #pragma once
 #include <Arduino.h>
 #include <WiFi.h>
@@ -100,7 +101,7 @@ bool connect() {
   return ok;
 }
 
-// Radio off while uploads go over 4G (saves power), unless the setup hotspot is open.
+// Radio off while uploads go over 4G (saves power), unless the setup hotspot is open. LTE builds only.
 void sleepRadio() {
   if (portalOn) return;
   WiFi.disconnect(true);
@@ -152,7 +153,8 @@ void sendPage() {
 
   String h = FPSTR(PAGE_HEAD);
   h += "<h1>Ginhawa station setup</h1><p class=m>" + esc(apName) + ". ";
-  h += connected() ? "Connected to <b>" + esc(WiFi.SSID()) + "</b>." : String("Not on Wi-Fi now (uploads use 4G).");
+  h += connected() ? "Connected to <b>" + esc(WiFi.SSID()) + "</b>."
+                   : String(LTE_ENABLED ? "Not on Wi-Fi now (uploads use 4G)." : "Not connected to Wi-Fi. Add a network below.");
   h += "</p>";
   if (lastResult.length()) h += "<div class=c>" + lastResult + "</div>";
 

@@ -3,7 +3,7 @@ import AqiScale from './AqiScale.jsx';
 import Icon from './Icon.jsx';
 import AqiTrend from './AqiTrend.jsx';
 import {
-  HEALTH_TIPS, METRICS, aqiLevel, batteryPercent, fmtClock, fmtMetric, fmtTime, levelInfo, mainPollutant, pm25Level,
+  HEALTH_TIPS, METRICS, aqiLevel, fmtClock, fmtMetric, fmtTime, levelInfo, mainPollutant, pm25Level,
   pm25ToAqi, timeAgo,
 } from '../format.js';
 
@@ -96,27 +96,11 @@ export function HourlyStrip({ points }) {
   );
 }
 
-/** Station health: battery, connection, location and when particles were last measured. */
+/** Station health: location and when particles were last measured. */
 export function StationStatus({ device, now }) {
   const r = device.latest;
-  const pct = batteryPercent(r?.battery_voltage);
-  const cur = r?.battery_current;
-  const charging = cur != null && cur > 0.02;
   const hasFix = device.latitude != null && device.longitude != null;
   const items = [
-    {
-      icon: 'battery',
-      label: 'Battery',
-      value: pct == null ? '—' : `≈${pct}%`,
-      sub: r?.battery_voltage == null ? 'No power data yet' : `${r.battery_voltage.toFixed(2)} V · ${charging ? 'charging' : 'on battery'}`,
-      warn: pct != null && pct <= 20,
-    },
-    {
-      icon: 'wifi',
-      label: 'Connection',
-      value: r?.network === 'lte' ? '4G LTE' : r?.network === 'wifi' ? 'Wi-Fi' : '—',
-      sub: `Last upload ${timeAgo(device.last_seen_at, now)}`,
-    },
     {
       icon: 'pin',
       label: 'Location',
@@ -146,7 +130,7 @@ export function StationStatus({ device, now }) {
       </div>
       <div className="status-grid">
         {items.map((it) => (
-          <div key={it.label} className={`status-item ${it.warn ? 'status-warn' : ''}`}>
+          <div key={it.label} className="status-item">
             <span className="status-icon"><Icon name={it.icon} size={18} /></span>
             <div className="status-text">
               <span className="status-label">{it.label}</span>

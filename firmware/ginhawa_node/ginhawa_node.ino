@@ -1,6 +1,6 @@
 /*
- * Ginhawa monitoring station: ESP32 DevKit V1 (ESP32-WROOM-32) + Sensirion SEN55 + INA219
- *   + SIMCom A7670SA 4G LTE module, on 3 x 18650 Li-ion cells (1S3P).
+ * Ginhawa monitoring station: ESP32 DevKit V1 (ESP32-WROOM-32) + Sensirion SEN55 + INA219,
+ *   on 3 x 18650 Li-ion cells (1S3P). Wi-Fi only; an A7670SA 4G modem is optional (LTE_ENABLED).
  *
  * Power-saving schedule:
  *   - VOC index, NOx index, temperature and humidity: sampled every second

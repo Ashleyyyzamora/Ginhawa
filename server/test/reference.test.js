@@ -15,6 +15,25 @@ before(async () => {
   openMeteo = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://x');
     res.setHeader('content-type', 'application/json');
+    if (url.pathname.startsWith('/missing')) {
+      res.statusCode = 503;
+      return res.end('{}');
+    }
+    if (url.pathname.startsWith('/data/2.5/air_pollution')) {
+      // OpenWeather: only 'test-key' is accepted (like a key that is active).
+      if (url.searchParams.get('appid') !== 'test-key') {
+        res.statusCode = 401;
+        return res.end(JSON.stringify({ cod: 401, message: 'Invalid API key' }));
+      }
+      if (url.pathname.endsWith('/history')) {
+        const [start, end] = ['start', 'end'].map((k) => Number(url.searchParams.get(k)));
+        const list = hours.filter((t) => t >= start && t <= end)
+          .map((t) => ({ dt: t, main: { aqi: 2 }, components: { pm2_5: 10, pm10: 20, no2: 7, co: 250, o3: 60 } }));
+        return res.end(JSON.stringify({ list }));
+      }
+      const dt = Math.floor(Date.now() / 1000);
+      return res.end(JSON.stringify({ list: [{ dt, main: { aqi: 3 }, components: { pm2_5: 30, pm10: 40, no2: 20, co: 300, o3: 50 } }] }));
+    }
     const aq = url.pathname.includes('air');
     if (url.searchParams.has('current')) {
       res.end(JSON.stringify({ current: aq ? { time: hourNow, interval: 3600, pm2_5: 41.26, pm10: 50.4, nitrogen_dioxide: 18.44, carbon_monoxide: 231.7, ozone: 52.06 } : { temperature_2m: 29.4, relative_humidity_2m: 74 } }));
@@ -42,15 +61,25 @@ after(async () => {
   openMeteo.close();
 });
 
-async function feed(name) {
+async function feed(name, extra = {}) {
   const { createReferenceFeed } = await import('../src/reference.js');
   events = [];
   return createReferenceFeed({
     realtime: { broadcast: (e) => events.push(e) },
     latitude: 10, longitude: 120, name,
     airQualityUrl: `${base}/v1/air-quality`, weatherUrl: `${base}/v1/forecast`, intervalMs: 60000,
+    openWeatherUrl: `${base}/data/2.5/air_pollution`,
+    ...extra,
   });
 }
+
+async function referenceReadings() {
+  const { rows: [device] } = await pool.query("SELECT * FROM devices WHERE chip_id = 'OPEN-METEO'");
+  const { rows } = await pool.query('SELECT * FROM readings WHERE device_id = $1 ORDER BY recorded_at', [device.id]);
+  return rows;
+}
+
+const air = (r) => [r.pm25, r.pm10, r.no2, r.co, r.o3];
 
 test('reference station is created with 48 h of history, then keeps the current values coming', opts, async () => {
   const f = await feed('Reference Town');
@@ -95,4 +124,38 @@ test('a removed-and-blocked reference station does not come back', opts, async (
   await (await feed()).tick();
   const { rows } = await pool.query("SELECT 1 FROM devices WHERE chip_id = 'OPEN-METEO'");
   assert.equal(rows.length, 0);
+});
+
+test('with an OpenWeather key, each value is the average of both forecasts', opts, async () => {
+  await pool.query("DELETE FROM blocked_chips WHERE chip_id = 'OPEN-METEO'");
+  await pool.query("DELETE FROM devices WHERE chip_id = 'OPEN-METEO'");
+  await (await feed('Blend Town', { openWeatherKey: 'test-key' })).tick();
+  const readings = await referenceReadings();
+  assert.equal(readings.length, 49); // the same hours, no duplicates from the second source
+  // History: Open-Meteo 8 / 12 / 5 / 150 / 40 and OpenWeather 10 / 20 / 7 / 250 / 60 µg/m³.
+  assert.deepEqual(air(readings[0]), [9, 16, 6, 200, 50]);
+  // Now: Open-Meteo 41.26 / 50.4 / 18.44 / 231.7 / 52.06 and OpenWeather 30 / 40 / 20 / 300 / 50.
+  const latest = readings.at(-1);
+  assert.deepEqual(air(latest), [35.6, 45.2, 19.2, 266, 51]);
+  assert.equal(latest.humidity, 74); // weather still from Open-Meteo
+  assert.equal(latest.source_time.getTime(), Math.floor(Date.now() / 3600e3) * 3600e3);
+});
+
+test('if OpenWeather fails (e.g. a key that is not active yet), Open-Meteo is used alone', opts, async () => {
+  await pool.query("DELETE FROM devices WHERE chip_id = 'OPEN-METEO'");
+  await (await feed('Fallback Town', { openWeatherKey: 'not-active-yet' })).tick();
+  const readings = await referenceReadings();
+  assert.equal(readings.length, 49);
+  assert.deepEqual(air(readings[0]), [8, 12, 5, 150, 40]);
+  assert.deepEqual(air(readings.at(-1)), [41.3, 50.4, 18.4, 232, 52.1]);
+});
+
+test('if Open-Meteo fails, OpenWeather is used alone', opts, async () => {
+  await pool.query("DELETE FROM devices WHERE chip_id = 'OPEN-METEO'");
+  const f = await feed('Backup Town', { openWeatherKey: 'test-key', airQualityUrl: `${base}/missing` });
+  await f.tick();
+  const readings = await referenceReadings();
+  assert.equal(readings.length, 49);
+  assert.deepEqual(air(readings[0]), [10, 20, 7, 250, 60]);
+  assert.deepEqual(air(readings.at(-1)), [30, 40, 20, 300, 50]);
 });

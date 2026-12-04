@@ -36,6 +36,10 @@ export const config = {
     airQualityUrl: env.OPEN_METEO_AIR_QUALITY_URL ?? 'https://air-quality-api.open-meteo.com/v1/air-quality',
     weatherUrl: env.OPEN_METEO_WEATHER_URL ?? 'https://api.open-meteo.com/v1/forecast',
     intervalMs: Number(env.REFERENCE_INTERVAL_SECONDS ?? 240) * 1000,
+    // Optional second forecast: OpenWeather's Air Pollution API (free key). With a key, the station's
+    // air-quality values are the average of both forecasts; if one source fails, the other is used alone.
+    openWeatherKey: env.OPENWEATHER_API_KEY || '',
+    openWeatherUrl: env.OPENWEATHER_AIR_URL ?? 'https://api.openweathermap.org/data/2.5/air_pollution',
   },
 };
 

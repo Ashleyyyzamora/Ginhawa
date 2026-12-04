@@ -24,6 +24,8 @@ export function serializeDevice(row, admin = false) {
     ...device,
     ...(admin && { chip_id }),
     forecast,
+    // Data credits the licences require, shown small on the forecast station's page.
+    ...(forecast && { data_credits: config.reference.openWeatherKey ? ['open-meteo', 'openweather'] : ['open-meteo'] }),
     online: Date.now() - lastSeen < config.offlineAfterSeconds * 1000,
     // How often new data is expected, and when the station counts as offline (for the app's status).
     expected_interval_s: forecast ? Math.round(config.reference.intervalMs / 1000) : config.sensorIntervalSeconds,

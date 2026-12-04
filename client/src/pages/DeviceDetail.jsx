@@ -255,9 +255,14 @@ export default function DeviceDetail() {
         )}
       </section>
       {device.forecast && (
-        // Required credit for the data licence (CC BY 4.0); kept small, only on this station's page.
+        // Required credit for the data licences; kept small, only on this station's page.
         <p className="muted small data-credit">
           Air-quality data: <a href="https://open-meteo.com" target="_blank" rel="noreferrer">Open-Meteo.com</a> (CC BY 4.0)
+          {device.data_credits?.includes('openweather') && (
+            <>
+              {' · '}<a href="https://openweathermap.org" target="_blank" rel="noreferrer">OpenWeather</a> (CC BY-SA 4.0)
+            </>
+          )}
         </p>
       )}
       </>

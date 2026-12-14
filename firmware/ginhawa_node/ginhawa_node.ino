@@ -114,6 +114,12 @@ void addField(JsonObject o, const char *key, float v, int digits) {
 const int I2C_SDA = 21, I2C_SCL = 22;
 const uint32_t I2C_HZ = 50000;  // the SEN55 allows up to 100 kHz; slower is kinder to long wires
 
+// Correction ADDED to the SEN55's temperature (°C). The sensor already removes its own heat; set a negative
+// value in config.h only if a thermometer next to the station shows it reads warm (e.g. -1.5).
+#ifndef TEMP_OFFSET_C
+#define TEMP_OFFSET_C 0.0
+#endif
+
 // If a chip was left holding SDA low (e.g. the ESP32 reset in the middle of a transfer), clock SCL until
 // it lets go, then send a STOP so every chip on the bus starts fresh. Run only while Wire is stopped.
 void i2cFreeBus() {
@@ -146,7 +152,7 @@ void startSensor(bool restartBus) {
   sen5x.begin(Wire);
   delay(60);  // the SEN55 listens 50 ms after power-on
   if (uint16_t err = sen5x.deviceReset()) Serial.printf("SEN55 reset error %u\n", err);
-  sen5x.setTemperatureOffsetSimple(2.0);  // enclosure heat; tune against a thermometer
+  sen5x.setTemperatureOffsetSimple(TEMP_OFFSET_C);
 }
 
 // Particle sensing on/off: full measurement mode vs. the SEN55's gas/RH/T-only mode.

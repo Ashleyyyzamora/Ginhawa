@@ -206,10 +206,13 @@ String buildBody(const char *network) {
   return body;
 }
 
-// HTTPS POST over Wi-Fi with one extra header. Returns the HTTP status (negative on network errors).
-int postWifi(const char *path, const String &body, const char *header, const String &value, String &resp) {
+bool certChecked() { return strlen(ROOT_CA_PEM) > 0 || VERIFY_SERVER_CERT; }
+
+// HTTPS request over Wi-Fi with one extra header: POST when there is a body, else GET.
+// Returns the HTTP status (negative on network errors).
+int httpsWifi(const char *path, const String &body, const char *header, const String &value, String &resp) {
   WiFiClientSecure client;
-  bool verify = strlen(ROOT_CA_PEM) > 0 || VERIFY_SERVER_CERT;
+  bool verify = certChecked();
   if (strlen(ROOT_CA_PEM) > 0) client.setCACert(ROOT_CA_PEM);
   else if (VERIFY_SERVER_CERT) client.setCACert(SERVER_ROOTS_PEM);
   else client.setInsecure();  // LAN demo only: encrypts but doesn't verify the server
@@ -221,7 +224,7 @@ int postWifi(const char *path, const String &body, const char *header, const Str
   http.begin(client, String(API_BASE_URL) + path);
   http.addHeader("Content-Type", "application/json");
   http.addHeader(header, value);
-  int code = http.POST(body);
+  int code = body.length() ? http.POST(body) : http.GET();
   if (code < 0) {
     char err[120];
     if (client.lastError(err, sizeof err)) {
@@ -235,8 +238,26 @@ int postWifi(const char *path, const String &body, const char *header, const Str
 }
 
 int post(const char *path, const String &body, const char *header, const String &value, String &resp) {
-  if (!onLte) return postWifi(path, body, header, value, resp);
+  if (!onLte) return httpsWifi(path, body, header, value, resp);
   return lte::post(String(API_BASE_URL) + path, body, String(header) + ": " + value, resp);
+}
+
+// Start-up check of the way to the server (Wi-Fi, HTTPS certificate, this station's key), so the
+// connection can be tested with the ESP32 alone, before any reading exists. Stores nothing.
+void serverCheck() {
+  if (onLte || !wifisetup::connected() || deviceKey.length() == 0) return;  // not enrolled: enrolling tests it
+  String resp;
+  int code = httpsWifi("/api/v1/ingest/ping", "", "X-Device-Key", deviceKey, resp);
+  if (code == 200) {
+    Serial.printf("Server check: OK, secure connection to %s (%s)\n", API_BASE_URL,
+                  certChecked() ? "certificate verified" : "certificate NOT checked: VERIFY_SERVER_CERT 0");
+  } else if (code == 401) {
+    Serial.println("Server check: the server doesn't know this station's key; it joins again with its next reading.");
+  } else if (code < 0) {
+    Serial.println("Server check: FAILED, no secure connection to the server (reason above).");
+  } else {
+    Serial.printf("Server check: the server answered HTTP %d\n", code);
+  }
 }
 
 String chipId() {
@@ -339,7 +360,10 @@ void setup() {
   if (!haveIna) Serial.println("INA219 not found: battery data will be omitted");
 
   wifisetup::begin("Ginhawa-Setup-" + chipId().substring(8));
-  if (wifisetup::connect()) syncClockOverWifi();
+  if (wifisetup::connect()) {
+    syncClockOverWifi();
+    serverCheck();
+  }
   else wifisetup::openPortal();  // no saved network in range: let someone add one from a phone
   Serial.println("Ginhawa station ready. VOC/NOx need a few minutes to warm up after power-on.");
 }

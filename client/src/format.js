@@ -1,7 +1,7 @@
 // Fallbacks for servers that don't send a station's own timing (offline_after_s, expected_interval_s):
-// stations upload once a minute and count as offline after 5 minutes of silence.
-export const OFFLINE_AFTER_MS = 5 * 60 * 1000;
-const DEFAULT_INTERVAL_MS = 60 * 1000;
+// stations upload every 5 minutes and count as offline after 15 minutes of silence.
+export const OFFLINE_AFTER_MS = 15 * 60 * 1000;
+const DEFAULT_INTERVAL_MS = 5 * 60 * 1000;
 // A station is "Delayed" once an expected update is this late (one missed update, with some slack).
 const DELAY_GRACE_MS = 30 * 1000;
 

@@ -152,7 +152,7 @@ export default function DeviceDetail() {
           <span className="connect-icon"><Icon name="chip" size={28} /></span>
           <h2>Waiting for the first reading</h2>
           <p className="muted">
-            This station joined on {fmtDateTime(device.created_at)}. Live air quality appears here within a minute of
+            This station joined on {fmtDateTime(device.created_at)}. Live air quality appears here within 5 minutes of
             its first upload.
           </p>
         </section>

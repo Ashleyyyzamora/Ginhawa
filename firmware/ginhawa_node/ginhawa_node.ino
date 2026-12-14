@@ -6,9 +6,11 @@
  *   - VOC index, NOx index, temperature and humidity: sampled every second
  *   - particles (PM1.0/2.5/4.0/10): the SEN55 fan and laser run 1 minute in every 5;
  *     the first 30 s after start-up are discarded, the rest are averaged
- *   - every minute: average the samples, read battery voltage/current, and upload
+ *   - every 5 minutes (REPORT_INTERVAL_MS), right after the particle window: average the samples
+ *     (particles from that window, the rest over the whole 5 minutes), read the battery, and upload,
+ *     so every reading has all values
  *   - LTE (optional, LTE_ENABLED): a modem is used for uploads only when no saved Wi-Fi network is in range;
- *     without it, readings are kept (up to 4 hours) until Wi-Fi is back
+ *     without it, readings are kept (up to 20 hours) until Wi-Fi is back
  *
  * Wi-Fi is set up from a phone, no reflashing needed (see wifi_setup.h): the station opens the
  * hotspot "Ginhawa-Setup-XXXX" for a few minutes after power-on when no saved network is in range,
@@ -51,7 +53,7 @@
 #include "lte.h"
 #include "wifi_setup.h"
 
-static const size_t MAX_BUFFER = 240;  // 4 hours at one reading per minute
+static const size_t MAX_BUFFER = 240;  // 20 hours at one reading per 5 minutes
 
 struct Reading {
   time_t ts;  // 0 when the clock wasn't synced yet: the server then uses its own time
@@ -72,7 +74,7 @@ struct Acc {
 };
 Acc aPm1, aPm25, aPm4, aPm10, aVoc, aNox, aTemp, aRh, aV, aA;
 
-unsigned long lastReport = 0, lastSample = 0, pmStartedAt = 0;
+unsigned long reportSlot = 0, lastSample = 0, pmStartedAt = 0;
 bool pmOn = false;
 bool senOk = false;               // the SEN55 accepted the last mode command
 uint8_t senReadFails = 0;         // failed readings in a row
@@ -370,13 +372,16 @@ void loop() {
     }
   }
 
-  if (now - lastReport >= REPORT_INTERVAL_MS) {
-    lastReport = now;
+  // Report at the end of each particle window (PM_ON_MS into the cycle) and every REPORT_INTERVAL_MS after,
+  // on a fixed schedule: with the 5-minute default every reading has particles and everything else.
+  unsigned long slot = now >= PM_ON_MS ? (now - PM_ON_MS) / REPORT_INTERVAL_MS + 1 : 0;
+  if (slot != reportSlot) {
+    reportSlot = slot;
     if (aTemp.n || aVoc.n || aPm25.n) {
-      Serial.printf("Last minute: PM2.5 %.1f ug/m3, %.1f C, %.0f%% RH, VOC %.0f, NOx %.0f (nan = not ready yet)\n",
+      Serial.printf("Reading: PM2.5 %.1f ug/m3, %.1f C, %.0f%% RH, VOC %.0f, NOx %.0f (nan = not ready yet)\n",
                     aPm25.avg(), aTemp.avg(), aRh.avg(), aVoc.avg(), aNox.avg());
     } else {
-      Serial.println("No SEN55 readings in the last minute");
+      Serial.println("No SEN55 readings since the last report");
     }
     if (aVoc.n > 0 || aPm25.n > 0) {
       if (buffered == MAX_BUFFER) {  // drop the oldest reading

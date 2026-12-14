@@ -2,6 +2,10 @@ const env = process.env;
 
 const DEV_SECRET = 'dev-only-insecure-secret-change-me';
 
+// How often a sensor station uploads (REPORT_INTERVAL_MS in the firmware): one complete reading
+// every 5 minutes. The app shows a station as "Delayed" once an upload is missed.
+const sensorIntervalSeconds = Number(env.SENSOR_INTERVAL_SECONDS ?? 300);
+
 export const config = {
   env: env.NODE_ENV ?? 'development',
   port: Number(env.PORT ?? 4000),
@@ -12,12 +16,10 @@ export const config = {
   // Optional: serve HTTPS directly from Node (when not running behind the Caddy proxy).
   tlsKeyFile: env.TLS_KEY_FILE,
   tlsCertFile: env.TLS_CERT_FILE,
-  // A station that has not reported for this long is shown as offline.
-  // Stations upload once a minute, so this allows a few missed uploads.
-  offlineAfterSeconds: Number(env.OFFLINE_AFTER_SECONDS ?? 300),
-  // How often a sensor station uploads (REPORT_INTERVAL_MS in the firmware). The app shows a
-  // station as "Delayed" once an upload is missed.
-  sensorIntervalSeconds: Number(env.SENSOR_INTERVAL_SECONDS ?? 60),
+  // A station that has not reported for this long is shown as offline: three missed uploads
+  // (15 minutes at the 5-minute interval), at least 5 minutes.
+  offlineAfterSeconds: Number(env.OFFLINE_AFTER_SECONDS ?? Math.max(300, sensorIntervalSeconds * 3)),
+  sensorIntervalSeconds,
   // Used for "hour of day" foot-traffic profiles.
   timezone: env.TZ_NAME ?? 'Asia/Manila',
   // Team passcode for managing stations in the app (rename, thresholds, remove). No user accounts.

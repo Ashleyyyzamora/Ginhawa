@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Simulates one or more Ginhawa stations (sensor nodes) so the app can be demoed without hardware.
 //
-//   node scripts/simulate.js                    # stream live readings every 60 s (like a real station)
+//   node scripts/simulate.js                    # stream live readings every 5 min (like a real station)
 //   node scripts/simulate.js --backfill 48      # first upload 48 h of history, then stream
 //   node scripts/simulate.js --devices 3        # simulate 3 stations
 //
@@ -11,10 +11,10 @@
 
 const API_URL = (process.env.API_URL ?? 'http://localhost:4000').replace(/\/$/, '') + '/api/v1';
 const ENROLL_SECRET = process.env.ENROLL_SECRET ?? '';
-const INTERVAL = Number(process.env.SIM_INTERVAL_SECONDS ?? 60) * 1000;
-// Like the real firmware, particles are measured 1 minute in every 5 (every 5th upload);
-// the other uploads carry VOC, NOx, temperature, humidity and battery data only.
-const PM_EVERY = 5;
+const INTERVAL = Number(process.env.SIM_INTERVAL_SECONDS ?? 300) * 1000;
+// Like the real firmware, particles are measured 1 minute in every 5, so at the default 5-minute
+// interval every upload has them; with a shorter SIM_INTERVAL_SECONDS only every 5 minutes' worth does.
+const PM_EVERY = Math.max(1, Math.round((5 * 60 * 1000) / INTERVAL));
 
 const args = process.argv.slice(2);
 const argValue = (name, fallback) => {
@@ -130,7 +130,7 @@ async function main() {
   for (const site of SITES.slice(0, DEVICE_COUNT)) sims.push(await setupDevice(site));
 
   if (BACKFILL_HOURS > 0) {
-    const step = 60 * 1000; // one point per minute of history
+    const step = INTERVAL; // one point per upload interval of history
     const start = Date.now() - BACKFILL_HOURS * 3600 * 1000;
     for (const sim of sims) {
       let batch = [];

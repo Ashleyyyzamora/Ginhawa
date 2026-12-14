@@ -117,8 +117,8 @@ test('stations add themselves; viewing is public; the team manages with a passco
   assert.equal(pub.body.devices[0].can_manage, false);
   // The app needs these to tell "Live" from "Delayed" and "Offline".
   assert.equal(pub.body.devices[0].forecast, false);
-  assert.equal(pub.body.devices[0].expected_interval_s, 60);
-  assert.equal(pub.body.devices[0].offline_after_s, 300);
+  assert.equal(pub.body.devices[0].expected_interval_s, 300);
+  assert.equal(pub.body.devices[0].offline_after_s, 900);
   const asAdmin = await api(`/devices/${device.id}`, { token });
   assert.equal(asAdmin.body.device.can_manage, true);
   assert.equal(asAdmin.body.device.chip_id, 'A1B2C3D4E5F6');

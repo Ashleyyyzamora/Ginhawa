@@ -37,7 +37,10 @@
 
 // How often to average and upload a reading (ms). VOC, NOx, temperature and humidity
 // are sampled every second; particles are measured PM_ON_MS out of every PM_CYCLE_MS.
-#define REPORT_INTERVAL_MS  60000
+// The reading is sent right after each particle window, so with REPORT_INTERVAL_MS equal to
+// PM_CYCLE_MS every reading has all values (one complete reading every 5 minutes).
+// The server's SENSOR_INTERVAL_SECONDS (.env, default 300) should match.
+#define REPORT_INTERVAL_MS 300000
 #define PM_CYCLE_MS        300000   // 5 minutes
 #define PM_ON_MS            60000   // particle sensor (fan + laser) on for 1 minute
 #define PM_WARMUP_MS        30000   // ignore the first 30 s after the fan starts

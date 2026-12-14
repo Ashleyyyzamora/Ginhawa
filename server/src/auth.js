@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { config } from './config.js';
 import { query } from './db.js';
+import { securityEvent } from './security.js';
 
 // There are no user accounts. Viewing is public; the team signs in with the admin passcode
 // to manage stations, and devices authenticate with their own key (or the team secret to enroll).
@@ -35,8 +36,17 @@ export function optionalAdmin(req, res, next) {
 
 export function requireAdmin(req, res, next) {
   req.admin = adminFromRequest(req);
-  if (!req.admin) return res.status(401).json({ error: 'Admin sign-in required' });
+  if (!req.admin) {
+    adminDenied(req);
+    return res.status(401).json({ error: 'Admin sign-in required' });
+  }
   next();
+}
+
+/** Logs a request for a team-only action without a valid admin sign-in. */
+export function adminDenied(req) {
+  const reason = req.get('authorization') ? 'invalid_or_expired_token' : 'not_signed_in';
+  securityEvent(req, 'admin_access_denied', { method: req.method, path: req.originalUrl, reason });
 }
 
 export const generateDeviceKey = () => `gnh_${crypto.randomBytes(24).toString('base64url')}`;
@@ -45,10 +55,16 @@ export const hashDeviceKey = (key) => crypto.createHash('sha256').update(key).di
 /** Authenticates an IoT device by its `X-Device-Key` header. */
 export async function requireDevice(req, res, next) {
   const key = req.get('x-device-key');
-  if (!key) return res.status(401).json({ error: 'Missing X-Device-Key header' });
+  if (!key) {
+    securityEvent(req, 'device_key_missing', { path: req.originalUrl });
+    return res.status(401).json({ error: 'Missing X-Device-Key header' });
+  }
   try {
     const { rows } = await query('SELECT * FROM devices WHERE api_key_hash = $1', [hashDeviceKey(key)]);
-    if (!rows[0]) return res.status(401).json({ error: 'Unknown device key' });
+    if (!rows[0]) {
+      securityEvent(req, 'device_key_rejected', { path: req.originalUrl });
+      return res.status(401).json({ error: 'Unknown device key' });
+    }
     req.device = rows[0];
     next();
   } catch (err) {

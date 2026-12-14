@@ -348,3 +348,38 @@ test('"About the readings" text: anyone reads it, only the team edits it', opts,
   assert.equal((await api('/settings/about', { method: 'PUT', token, body: { text: '   ' } })).body.text, null);
   assert.equal((await api('/settings/about')).body.text, null);
 });
+
+test('security events are logged, without passcodes, secrets or keys', opts, async (t) => {
+  const logged = [];
+  t.mock.method(console, 'log', (...args) => logged.push(args.join(' ')));
+  const token = await adminToken();
+  await api('/admin/login', { method: 'POST', body: { passcode: 'wrong-guess-123' } });
+  await enroll('LOG0TEST0001', {}, 'not-the-enroll-secret');
+  const { body } = await enroll('LOG0TEST0001');
+  await api('/ingest', { method: 'POST', deviceKey: 'gnh_fake_device_key_123', body: { pm25: 5 } });
+  await api('/settings/about', { method: 'PUT', body: { text: 'x' } });
+  await api(`/devices/${body.device.id}`, { method: 'DELETE', token: 'not.a.valid.token' });
+  await api(`/devices/${body.device.id}?block=true`, { method: 'DELETE', token });
+  await enroll('LOG0TEST0001');
+
+  const lines = logged.filter((l) => l.startsWith('SECURITY '));
+  const events = lines.map((l) => l.split(' ')[2]);
+  for (const e of [
+    'admin_login',
+    'admin_login_failed',
+    'enroll_rejected',
+    'station_enrolled',
+    'device_key_rejected',
+    'admin_access_denied',
+    'station_removed',
+    'enroll_blocked',
+  ]) {
+    assert.ok(events.includes(e), `${e} is logged`);
+  }
+  assert.ok(lines.some((l) => l.includes('reason=invalid_or_expired_token')));
+  assert.ok(lines.some((l) => /station_removed .*chip=LOG0TEST0001 .*blocked=true/.test(l)));
+  const all = logged.join('\n');
+  for (const secret of ['wrong-guess-123', 'not-the-enroll-secret', 'gnh_fake_device_key_123', 'team-passcode', SECRET, body.apiKey, token]) {
+    assert.ok(!all.includes(secret), 'no secret in the log');
+  }
+});

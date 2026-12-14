@@ -9,6 +9,7 @@ React web app shows them live.
 | `client/` | React app, served by Caddy (HTTPS) |
 | `firmware/ginhawa_node/` | Station firmware (ESP32) |
 | `docker-compose.yml` | Database, API and web app |
+| `scripts/` | Database backup and restore test (PowerShell) |
 
 ## Run it
 
@@ -32,6 +33,46 @@ updated every few minutes. Remove the two values to turn it off.
 **Phone on the same Wi-Fi:** put the computer's IP address in `.env`
 (`SITE_ADDRESS=localhost, <IP>` and `DEFAULT_SNI=<IP>`), run `docker compose up -d --build`, then open
 `https://<IP>` on the phone.
+
+**A new station:** flash the firmware with the same `ENROLL_SECRET`; on Wi-Fi it adds itself to the app
+as "New station (XXXX)", and the team names it and sets its location in station settings. No manual
+adding. To demonstrate this without a second ESP32, run `docker compose run --rm new-station`: a
+simulated station joins the same way (its chip ID starts with `SIM`) and sends a complete reading every
+5 minutes. Press Ctrl+C to stop it, then remove it in the app (station settings → Remove station).
+
+## Security
+
+- **Stations:** each one gets its own random key when it joins (the server keeps only a SHA-256 hash);
+  joining needs the team's `ENROLL_SECRET`; a removed station can be blocked from joining again.
+  The firmware only uploads to a server whose HTTPS certificate comes from the public authorities
+  Cloudflare uses (`server_roots.h`; set `VERIFY_SERVER_CERT 0` in `config.h` only for a LAN demo).
+- **Team:** station changes need the admin passcode (checked on the server, 20 attempts per 15 minutes);
+  viewing is public and read-only.
+- **Input:** every request is validated (ranges, formats) and database queries are parameterized.
+- **Secrets:** `.env` and `config.h` stay out of git.
+- **Security log:** sign-ins, rejected passcodes, secrets and device keys, and every change by the team
+  are logged as `SECURITY …` lines, without any secret: `docker compose logs server | findstr SECURITY`
+  (PowerShell) or `| grep SECURITY`.
+
+## Backups
+
+From the project folder, while the app runs (Windows PowerShell):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\backup.ps1        # -> backups\ginhawa-YYYYMMDD-HHMM.dump
+powershell -ExecutionPolicy Bypass -File scripts\restore-test.ps1  # restores the newest backup into a test database and compares
+```
+
+Restoring a backup over the live data (only after losing it):
+
+```powershell
+docker compose stop server
+docker compose cp backups/ginhawa-YYYYMMDD-HHMM.dump db:/tmp/restore.dump
+docker compose exec -T db dropdb -U ginhawa ginhawa
+docker compose exec -T db createdb -U ginhawa ginhawa
+docker compose exec -T db pg_restore -U ginhawa -d ginhawa --no-owner /tmp/restore.dump
+docker compose start server
+```
 
 ## Station firmware
 

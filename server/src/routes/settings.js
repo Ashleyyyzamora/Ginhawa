@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { query } from '../db.js';
 import { requireAdmin } from '../auth.js';
+import { securityEvent } from '../security.js';
 
 // App texts the team can change from the app. Anyone may read them; only the team may edit.
 const router = Router();
@@ -17,6 +18,7 @@ router.get('/about', async (req, res) => {
 /** PUT /settings/about { text }  (an empty text goes back to the app's default) */
 router.put('/about', requireAdmin, async (req, res) => {
   const text = aboutSchema.parse(req.body).text.trim();
+  securityEvent(req, 'settings_updated', { setting: 'about_readings' });
   if (!text) {
     await query("DELETE FROM app_settings WHERE key = 'about_readings'");
     return res.json({ text: null, updated_at: null });

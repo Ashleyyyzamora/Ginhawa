@@ -29,10 +29,13 @@
 #define STATION_NAME      ""
 #define STATION_LANDMARK  ""
 
-// Leave empty ("") to skip certificate checks: the connection is still encrypted, only the server's
-// certificate isn't verified. Fine for a LAN demo and for the Cloudflare tunnel, where Cloudflare can
-// switch between certificate authorities (a pinned root would then break uploads).
-// To verify anyway, paste the root CA PEM of the certificate your domain currently uses.
+// Server certificate check (HTTPS). With VERIFY_SERVER_CERT 1 the station only uploads to a server whose
+// certificate comes from one of the public authorities Cloudflare uses (Let's Encrypt, Google Trust
+// Services, SSL.com, Sectigo; listed in server_roots.h), so a fake server can't receive the readings or
+// the device key. Set 0 only for a LAN demo with Caddy's own local certificate (API_BASE_URL with an IP):
+// the connection is then encrypted but the server isn't checked.
+#define VERIFY_SERVER_CERT  1
+// Optional: one specific root CA PEM to trust instead of that list ("" = use the list).
 #define ROOT_CA_PEM    ""
 
 // How often to average and upload a reading (ms). VOC, NOx, temperature and humidity

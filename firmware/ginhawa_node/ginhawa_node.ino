@@ -52,6 +52,14 @@
 #include "config.h"
 #include "lte.h"
 #include "wifi_setup.h"
+#include "server_roots.h"
+
+// 1 = upload only to a server whose HTTPS certificate comes from a public authority in server_roots.h
+// (Cloudflare tunnel / real domain). 0 = encrypt without checking, for a LAN demo with Caddy's own local
+// certificate. A ROOT_CA_PEM set in config.h is used instead of the list.
+#ifndef VERIFY_SERVER_CERT
+#define VERIFY_SERVER_CERT 1
+#endif
 
 static const size_t MAX_BUFFER = 240;  // 20 hours at one reading per 5 minutes
 
@@ -201,8 +209,12 @@ String buildBody(const char *network) {
 // HTTPS POST over Wi-Fi with one extra header. Returns the HTTP status (negative on network errors).
 int postWifi(const char *path, const String &body, const char *header, const String &value, String &resp) {
   WiFiClientSecure client;
+  bool verify = strlen(ROOT_CA_PEM) > 0 || VERIFY_SERVER_CERT;
   if (strlen(ROOT_CA_PEM) > 0) client.setCACert(ROOT_CA_PEM);
+  else if (VERIFY_SERVER_CERT) client.setCACert(SERVER_ROOTS_PEM);
   else client.setInsecure();  // LAN demo only: encrypts but doesn't verify the server
+  // Certificates are only valid between two dates: give internet time a moment after joining Wi-Fi.
+  for (int i = 0; verify && i < 50 && !clockSynced(); i++) delay(100);
 
   HTTPClient http;
   http.setTimeout(8000);
@@ -210,6 +222,13 @@ int postWifi(const char *path, const String &body, const char *header, const Str
   http.addHeader("Content-Type", "application/json");
   http.addHeader(header, value);
   int code = http.POST(body);
+  if (code < 0) {
+    char err[120];
+    if (client.lastError(err, sizeof err)) {
+      Serial.printf("Secure connection failed: %s\n", err);
+      if (verify && strstr(err, "X509")) Serial.println("The server's certificate was not accepted (see VERIFY_SERVER_CERT in config.h).");
+    }
+  }
   resp = http.getString();
   http.end();
   return code;

@@ -2,7 +2,8 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { query } from '../db.js';
 import { config } from '../config.js';
-import { optionalAdmin } from '../auth.js';
+import { adminDenied, optionalAdmin } from '../auth.js';
+import { securityEvent } from '../security.js';
 import { HttpError, isUuid } from '../http.js';
 import { METRICS } from '../readings.js';
 import { DEVICE_SELECT, serializeDevice } from '../stations.js';
@@ -47,7 +48,10 @@ async function loadDevice(req) {
 }
 
 async function loadManagedDevice(req) {
-  if (!req.admin) throw new HttpError(401, 'Admin sign-in required');
+  if (!req.admin) {
+    adminDenied(req);
+    throw new HttpError(401, 'Admin sign-in required');
+  }
   return loadDevice(req);
 }
 
@@ -105,6 +109,7 @@ export default function devicesRouter(realtime) {
       );
     }
     const updated = serializeDevice(await loadDevice(req), req.admin);
+    securityEvent(req, 'station_updated', { station: updated.name, fields: keys.join(',') });
     // Named from its location: look up the place when the location is set, or when naming is switched on.
     const turnedOn = body.name_from_gps === true && !device.name_from_gps;
     if (updated.name_from_gps && updated.latitude != null && ('latitude' in body || turnedOn)) {
@@ -126,6 +131,7 @@ export default function devicesRouter(realtime) {
       await query('INSERT INTO blocked_chips (chip_id) VALUES ($1) ON CONFLICT DO NOTHING', [device.chip_id]);
     }
     await query('DELETE FROM devices WHERE id = $1', [device.id]);
+    securityEvent(req, 'station_removed', { station: device.name, chip: device.chip_id, blocked: block && !!device.chip_id });
     realtime.broadcast({ type: 'device_deleted', deviceId: device.id });
     res.status(204).end();
   });

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { query } from '../db.js';
 import { requireAdmin } from '../auth.js';
+import { securityEvent } from '../security.js';
 import { HttpError, isUuid } from '../http.js';
 
 const router = Router();
@@ -36,6 +37,7 @@ router.post('/:id/ack', requireAdmin, async (req, res) => {
     [req.params.id],
   );
   if (!rows[0]) throw new HttpError(404, 'Alert not found');
+  securityEvent(req, 'alert_acknowledged', { alert: rows[0].id, station: rows[0].device_name });
   res.json({ alert: rows[0] });
 });
 

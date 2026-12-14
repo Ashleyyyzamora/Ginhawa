@@ -74,6 +74,9 @@ Acc aPm1, aPm25, aPm4, aPm10, aVoc, aNox, aTemp, aRh, aV, aA;
 
 unsigned long lastReport = 0, lastSample = 0, pmStartedAt = 0;
 bool pmOn = false;
+bool senOk = false;               // the SEN55 accepted the last mode command
+uint8_t senReadFails = 0;         // failed readings in a row
+unsigned long lastSenRetry = 0, lastSenErrLog = 0;
 
 Preferences prefs;
 String deviceKey;  // issued by the server at enrollment, stored in flash
@@ -106,10 +109,53 @@ void addField(JsonObject o, const char *key, float v, int digits) {
   if (!isnan(v)) o[key] = serialized(String(v, digits));
 }
 
+// ---------------------------------------------------------------- SEN55
+
+const int I2C_SDA = 21, I2C_SCL = 22;
+const uint32_t I2C_HZ = 50000;  // the SEN55 allows up to 100 kHz; slower is kinder to long wires
+
+// If a chip was left holding SDA low (e.g. the ESP32 reset in the middle of a transfer), clock SCL until
+// it lets go, then send a STOP so every chip on the bus starts fresh. Run only while Wire is stopped.
+void i2cFreeBus() {
+  pinMode(I2C_SDA, INPUT_PULLUP);
+  pinMode(I2C_SCL, OUTPUT_OPEN_DRAIN);
+  digitalWrite(I2C_SCL, HIGH);
+  delayMicroseconds(20);
+  for (int i = 0; i < 9 && digitalRead(I2C_SDA) == LOW; i++) {
+    digitalWrite(I2C_SCL, LOW);
+    delayMicroseconds(20);
+    digitalWrite(I2C_SCL, HIGH);
+    delayMicroseconds(20);
+  }
+  pinMode(I2C_SDA, OUTPUT_OPEN_DRAIN);  // STOP: SDA goes low -> high while SCL is high
+  digitalWrite(I2C_SCL, LOW);
+  delayMicroseconds(20);
+  digitalWrite(I2C_SDA, LOW);
+  delayMicroseconds(20);
+  digitalWrite(I2C_SCL, HIGH);
+  delayMicroseconds(20);
+  digitalWrite(I2C_SDA, HIGH);
+  delayMicroseconds(20);
+}
+
+// (Re)start the I2C bus and reset the SEN55. Called at power-on and again whenever the sensor stops answering.
+void startSensor(bool restartBus) {
+  if (restartBus) Wire.end();
+  i2cFreeBus();
+  Wire.begin(I2C_SDA, I2C_SCL, I2C_HZ);
+  sen5x.begin(Wire);
+  delay(60);  // the SEN55 listens 50 ms after power-on
+  if (uint16_t err = sen5x.deviceReset()) Serial.printf("SEN55 reset error %u\n", err);
+  sen5x.setTemperatureOffsetSimple(2.0);  // enclosure heat; tune against a thermometer
+}
+
 // Particle sensing on/off: full measurement mode vs. the SEN55's gas/RH/T-only mode.
 void setPm(bool on) {
   uint16_t err = on ? sen5x.startMeasurement() : sen5x.startMeasurementWithoutPm();
-  if (err) Serial.printf("SEN55 mode change error %u\n", err);
+  if (err) Serial.printf("SEN55 mode change error %u (retrying every 15 s)\n", err);
+  else if (!senOk) Serial.println("SEN55 measuring");
+  senOk = !err;
+  senReadFails = 0;
   pmOn = on;
   if (on) pmStartedAt = millis();
 }
@@ -253,11 +299,8 @@ bool upload(float battV) {
 void setup() {
   Serial.begin(115200);
 
-  Wire.begin();  // SDA 21, SCL 22
-  sen5x.begin(Wire);
-  if (uint16_t err = sen5x.deviceReset()) Serial.printf("SEN55 reset error %u\n", err);
-  sen5x.setTemperatureOffsetSimple(2.0);  // enclosure heat; tune against a thermometer
-  setPm(true);                            // start with a particle window
+  startSensor(false);
+  setPm(true);  // start with a particle window
 
   if (LTE_ENABLED) lte::begin();
 
@@ -279,7 +322,15 @@ void loop() {
 
   // Particle window: on for PM_ON_MS at the start of every PM_CYCLE_MS.
   bool wantPm = (now % PM_CYCLE_MS) < PM_ON_MS;
-  if (wantPm != pmOn) setPm(wantPm);
+  if (!senOk) {
+    if (now - lastSenRetry >= 15000) {  // the sensor didn't answer: restart the bus and try again
+      lastSenRetry = now;
+      startSensor(true);
+      setPm(wantPm);
+    }
+  } else if (wantPm != pmOn) {
+    setPm(wantPm);
+  }
 
   wifisetup::loop();  // setup page and BOOT button
 
@@ -293,11 +344,19 @@ void loop() {
   if (now - lastSample >= 1000) {
     lastSample = now;
     float pm1, pm25, pm4, pm10, rh, temp, voc, nox;
-    if (!sen5x.readMeasuredValues(pm1, pm25, pm4, pm10, rh, temp, voc, nox)) {
+    uint16_t err = senOk ? sen5x.readMeasuredValues(pm1, pm25, pm4, pm10, rh, temp, voc, nox) : 1;
+    if (!err) {
+      senReadFails = 0;
       if (pmOn && now - pmStartedAt >= PM_WARMUP_MS) {  // skip fan spin-up
         aPm1.add(pm1); aPm25.add(pm25); aPm4.add(pm4); aPm10.add(pm10);
       }
       aRh.add(rh); aTemp.add(temp); aVoc.add(voc); aNox.add(nox);  // NaN (warming up) is skipped
+    } else if (senOk) {
+      if (now - lastSenErrLog >= 60000) {
+        lastSenErrLog = now;
+        Serial.printf("SEN55 read error %u\n", err);
+      }
+      if (++senReadFails >= 10) senOk = false;  // 10 s without a reading: restart the sensor
     }
     if (haveIna) {
       aV.add(ina219.getBusVoltage_V() + ina219.getShuntVoltage_mV() / 1000.0);
@@ -307,6 +366,12 @@ void loop() {
 
   if (now - lastReport >= REPORT_INTERVAL_MS) {
     lastReport = now;
+    if (aTemp.n || aVoc.n || aPm25.n) {
+      Serial.printf("Last minute: PM2.5 %.1f ug/m3, %.1f C, %.0f%% RH, VOC %.0f, NOx %.0f (nan = not ready yet)\n",
+                    aPm25.avg(), aTemp.avg(), aRh.avg(), aVoc.avg(), aNox.avg());
+    } else {
+      Serial.println("No SEN55 readings in the last minute");
+    }
     if (aVoc.n > 0 || aPm25.n > 0) {
       if (buffered == MAX_BUFFER) {  // drop the oldest reading
         memmove(buffer, buffer + 1, sizeof(Reading) * (MAX_BUFFER - 1));

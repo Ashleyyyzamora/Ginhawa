@@ -4,13 +4,14 @@
 //   node scripts/simulate.js                    # stream live readings every 5 min (like a real station)
 //   node scripts/simulate.js --backfill 48      # first upload 48 h of history, then stream
 //   node scripts/simulate.js --devices 3        # simulate 3 stations
-//   node scripts/simulate.js --new              # one brand-new station joining by itself (defense demo)
+//   node scripts/simulate.js --new              # defense demo: a brand-new station joins by itself
 //
 // Environment: API_URL (default http://localhost:4000), ENROLL_SECRET (the same team secret
 // as the server and the firmware), SIM_INTERVAL_SECONDS. Each simulated station enrolls itself
 // exactly like a real sensor that is switched on for the first time.
 
-const API_URL = (process.env.API_URL ?? 'http://localhost:4000').replace(/\/$/, '') + '/api/v1';
+const SERVER_URL = (process.env.API_URL ?? 'http://localhost:4000').replace(/\/$/, '');
+const API_URL = SERVER_URL + '/api/v1';
 const ENROLL_SECRET = process.env.ENROLL_SECRET ?? '';
 const INTERVAL = Number(process.env.SIM_INTERVAL_SECONDS ?? 300) * 1000;
 // Like the real firmware, particles are measured 1 minute in every 5, so at the default 5-minute
@@ -24,12 +25,8 @@ const argValue = (name, fallback) => {
 };
 const BACKFILL_HOURS = argValue('--backfill', Number(process.env.SIM_BACKFILL_HOURS ?? 0));
 const DEVICE_COUNT = argValue('--devices', Number(process.env.SIM_DEVICES ?? 2));
-// --new: one brand-new station that joins exactly like a real ESP32 switched on for the first time: a new
-// hardware ID and no name, so the app lists it as "New station (XXXX)" and the team names it in station
-// settings. Every upload is a complete reading, like the real station's. Its chip ID starts with SIM, so
-// the team can tell it is simulated (station settings show the chip ID).
+// --new: the defense demo of adding a station (see newStation below).
 const NEW_STATION = args.includes('--new');
-const FIRST_READING_DELAY_MS = 15 * 1000; // time to show the new station "waiting for its first reading"
 
 // Placeholder stations: clearly not real places. Replace with your own via the app.
 // `traffic` only scales how busy each simulated spot is.
@@ -94,7 +91,7 @@ function makeGenerator(site) {
     if (soc >= 0.999 && netW > 0) netW = 0; // charger stops at full
     soc = Math.min(1, Math.max(0.05, soc + (netW * hours) / 33.3));
     const current = netW / 3.7;
-    const includePm = site.completeReadings || n++ % PM_EVERY === 0;
+    const includePm = n++ % PM_EVERY === 0;
     const t = footTraffic(date) * site.traffic;
     if (Math.random() < 0.004) spike = 25 + Math.random() * 60;
     spike *= 0.93;
@@ -110,10 +107,8 @@ function makeGenerator(site) {
         pm4: +(pm25 * 1.12).toFixed(1),
         pm10: +(pm25 * 1.35 + noise(2)).toFixed(1),
       }),
-      ...(!site.noBattery && {
-        battery_voltage: +(ocv(soc) + current * 0.05).toFixed(3),
-        battery_current: +current.toFixed(3),
-      }),
+      battery_voltage: +(ocv(soc) + current * 0.05).toFixed(3),
+      battery_current: +current.toFixed(3),
       network: site.network ?? 'wifi',
       voc_index: Math.round(Math.min(500, Math.max(1, 95 + 140 * t + spike * 1.5 + noise(12)))),
       nox_index: Math.round(Math.min(500, Math.max(1, 1 + 28 * t + spike * 0.6 + noise(3)))),
@@ -127,31 +122,49 @@ function makeGenerator(site) {
 async function setupDevice(site) {
   const { device, apiKey } = await api('/enroll', {
     enrollSecret: ENROLL_SECRET,
-    body: { chip_id: site.chip, ...(site.name && { name: site.name, landmark: site.landmark }) },
+    body: { chip_id: site.chip, name: site.name, landmark: site.landmark },
   });
   return { device, apiKey, generate: makeGenerator(site) };
 }
 
 const randomChip = () =>
   'SIM' + Array.from({ length: 9 }, () => '0123456789ABCDEF'[Math.floor(Math.random() * 16)]).join('');
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Defense demo of adding a station: one brand-new station joins exactly like a real ESP32 switched on for
+// the first time, over the same way in (API_URL, e.g. https://ginhawa.site through the Cloudflare tunnel):
+// its hardware ID plus the team secret, no name, so the app lists it as "New station (XXXX)" and the team
+// names it in station settings. The hardware ID starts with SIM so the team can tell it is simulated.
+// It has no sensor, so it sends no readings: the app shows it waiting for its first reading.
+// The terminal prints what the real station's Serial Monitor shows.
+async function newStation() {
+  const chip = randomChip();
+  const secure = SERVER_URL.startsWith('https://');
+  console.log('Ginhawa station (simulated, no sensor) starting');
+  console.log(`Chip ID ${chip}, will join the app once on Wi-Fi`);
+  await pause(1500);
+  console.log('Wi-Fi: connected (in this demo the setup hotspot is shown on the real station)');
+  console.log('Ginhawa station ready.');
+  await pause(1500);
+  const { device, apiKey } = await api('/enroll', { enrollSecret: ENROLL_SECRET, body: { chip_id: chip } });
+  console.log(`Enrolled as "${device.name}" (chip ${chip})`);
+  await api('/ingest/ping', { deviceKey: apiKey });
+  console.log(
+    `Server check: OK, ${secure ? 'secure connection' : 'connection'} to ${SERVER_URL}` +
+      (secure ? ' (certificate verified)' : ' (local, no HTTPS)'),
+  );
+  console.log('No sensor fitted: no readings are sent, so the app shows it waiting for its first reading.');
+  console.log(`Done. After the demo, remove "${device.name}" in the app: station settings > Remove station.`);
+}
 
 async function main() {
-  console.log(`Simulator -> ${API_URL}`);
   if (!ENROLL_SECRET) throw new Error('Set ENROLL_SECRET (the same team secret as the server) to run the simulator.');
+  if (NEW_STATION) return newStation();
+  console.log(`Simulator -> ${API_URL}`);
   const sims = [];
-  if (NEW_STATION) {
-    const chip = randomChip();
-    const sim = await setupDevice({ chip, traffic: 1, completeReadings: true, noBattery: true });
-    console.log(`Joined the app as "${sim.device.name}" (chip ID ${chip}). It shows up`);
-    console.log(`in the app now; first reading in ${FIRST_READING_DELAY_MS / 1000} s, then one every ${INTERVAL / 1000} s.`);
-    console.log('Press Ctrl+C to stop. Afterwards remove it in the app: station settings > Remove station.');
-    sims.push(sim);
-    await new Promise((r) => setTimeout(r, FIRST_READING_DELAY_MS));
-  } else {
-    for (const site of SITES.slice(0, DEVICE_COUNT)) sims.push(await setupDevice(site));
-  }
+  for (const site of SITES.slice(0, DEVICE_COUNT)) sims.push(await setupDevice(site));
 
-  if (BACKFILL_HOURS > 0 && !NEW_STATION) { // a brand-new station has no history
+  if (BACKFILL_HOURS > 0) {
     const step = INTERVAL; // one point per upload interval of history
     const start = Date.now() - BACKFILL_HOURS * 3600 * 1000;
     for (const sim of sims) {
@@ -190,7 +203,7 @@ async function waitForApi() {
       await api('/health');
       return;
     } catch (err) {
-      if (i >= 30) throw err;
+      if (i >= 30) throw new Error(`Can't reach ${SERVER_URL} (${err.message}). Is the app running?`);
       await new Promise((r) => setTimeout(r, 2000));
     }
   }

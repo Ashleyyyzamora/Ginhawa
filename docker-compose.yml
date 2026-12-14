@@ -79,9 +79,10 @@ services:
       server:
         condition: service_healthy
 
-  # Defense / demo: one brand-new station that joins by itself, exactly like a real ESP32 switched on for
-  # the first time (it appears as "New station (XXXX)"; its chip ID starts with SIM). In a terminal:
-  #   docker compose run --rm new-station        (Ctrl+C stops it; then remove it in the app)
+  # Defense demo of adding a station: a brand-new station (no sensor) joins by itself through the public
+  # address, exactly like a real ESP32 switched on for the first time. It appears as "New station (XXXX)"
+  # waiting for its first reading; its chip ID starts with SIM. In a terminal:
+  #   docker compose run --rm new-station        (then remove the station in the app)
   new-station:
     build: ./server
     profiles: ["demo"]
@@ -89,9 +90,8 @@ services:
     healthcheck:
       disable: true
     environment:
-      API_URL: http://server:4000
+      API_URL: ${DEMO_API_URL:-https://ginhawa.site}
       ENROLL_SECRET: ${ENROLL_SECRET}
-      SIM_INTERVAL_SECONDS: ${SENSOR_INTERVAL_SECONDS:-300}
     depends_on:
       server:
         condition: service_healthy

@@ -37,8 +37,10 @@ updated every few minutes. Remove the two values to turn it off.
 **A new station:** flash the firmware with the same `ENROLL_SECRET`; on Wi-Fi it adds itself to the app
 as "New station (XXXX)", and the team names it and sets its location in station settings. No manual
 adding. To demonstrate this without a second ESP32, run `docker compose run --rm new-station`: a
-simulated station joins the same way (its chip ID starts with `SIM`) and sends a complete reading every
-5 minutes. Press Ctrl+C to stop it, then remove it in the app (station settings → Remove station).
+simulated station without a sensor joins the same way, through `https://ginhawa.site` (or `DEMO_API_URL`
+in `.env`), and waits for its first reading (its chip ID starts with `SIM`). The Wi-Fi setup hotspot can
+be shown on a real station: hold its BOOT button for 3 seconds. Afterwards remove the simulated station
+in the app (station settings → Remove station).
 
 ## Security
 

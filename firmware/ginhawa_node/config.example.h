@@ -42,6 +42,10 @@
 #define PM_ON_MS            60000   // particle sensor (fan + laser) on for 1 minute
 #define PM_WARMUP_MS        30000   // ignore the first 30 s after the fan starts
 
+// Temperature correction (°C) added to the sensor's reading. Leave 0 unless a thermometer next to the
+// station disagrees: if the station reads 1.5 °C too warm, set -1.5.
+#define TEMP_OFFSET_C  0.0
+
 // INA219 power monitor on the same I2C bus (battery voltage and current).
 // If it is not found at start-up, battery data is simply omitted.
 #define INA219_ADDR       0x40

@@ -24,6 +24,12 @@ services:
   server:
     build: ./server
     restart: unless-stopped
+    # Keep the server's log (including the SECURITY lines) to 5 files of 10 MB, so it can't fill the disk.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
     environment:
       NODE_ENV: production
       DATABASE_URL: postgres://ginhawa:${POSTGRES_PASSWORD:-ginhawa}@db:5432/ginhawa
@@ -69,6 +75,23 @@ services:
       SIM_DEVICES: ${SIM_DEVICES:-3}
       SIM_BACKFILL_HOURS: ${SIM_BACKFILL_HOURS:-48}
       ENROLL_SECRET: ${ENROLL_SECRET}
+    depends_on:
+      server:
+        condition: service_healthy
+
+  # Defense / demo: one brand-new station that joins by itself, exactly like a real ESP32 switched on for
+  # the first time (it appears as "New station (XXXX)"; its chip ID starts with SIM). In a terminal:
+  #   docker compose run --rm new-station        (Ctrl+C stops it; then remove it in the app)
+  new-station:
+    build: ./server
+    profiles: ["demo"]
+    command: ["node", "scripts/simulate.js", "--new"]
+    healthcheck:
+      disable: true
+    environment:
+      API_URL: http://server:4000
+      ENROLL_SECRET: ${ENROLL_SECRET}
+      SIM_INTERVAL_SECONDS: ${SENSOR_INTERVAL_SECONDS:-300}
     depends_on:
       server:
         condition: service_healthy

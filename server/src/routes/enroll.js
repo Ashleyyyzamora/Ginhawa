@@ -6,8 +6,15 @@ import { generateDeviceKey, hashDeviceKey, secretMatches } from '../auth.js';
 import { HttpError } from '../http.js';
 import { query } from '../db.js';
 import { loadStation, serializeDevice, uniqueName } from '../stations.js';
+import { rateLimitHandler, securityEvent } from '../security.js';
 
-const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false });
+const limiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: rateLimitHandler('enroll_rate_limited', 'Too many join attempts. Try again in 15 minutes.'),
+});
 
 const enrollSchema = z.object({
   // ESP32 hardware ID (e.g. the 48-bit eFuse MAC as hex).
@@ -27,12 +34,18 @@ export default function enrollRouter(realtime) {
    */
   router.post('/', limiter, async (req, res) => {
     if (!config.enrollSecret) throw new HttpError(503, 'Enrollment is not set up on the server (ENROLL_SECRET)');
-    if (!secretMatches(req.get('x-enroll-secret'), config.enrollSecret)) throw new HttpError(401, 'Wrong enroll secret');
+    if (!secretMatches(req.get('x-enroll-secret'), config.enrollSecret)) {
+      securityEvent(req, 'enroll_rejected', { reason: 'wrong_secret' });
+      throw new HttpError(401, 'Wrong enroll secret');
+    }
     const body = enrollSchema.parse(req.body);
     const chip = body.chip_id.toUpperCase();
 
     const { rows: blocked } = await query('SELECT 1 FROM blocked_chips WHERE chip_id = $1', [chip]);
-    if (blocked.length) throw new HttpError(403, 'This device has been blocked by the Ginhawa team');
+    if (blocked.length) {
+      securityEvent(req, 'enroll_blocked', { chip });
+      throw new HttpError(403, 'This device has been blocked by the Ginhawa team');
+    }
 
     const apiKey = generateDeviceKey();
     let { rows: existing } = await query('SELECT id FROM devices WHERE chip_id = $1', [chip]);
@@ -65,6 +78,7 @@ export default function enrollRouter(realtime) {
       realtime.broadcast({ type: 'device_created', deviceId: id });
     }
     const device = serializeDevice(await loadStation(id));
+    securityEvent(req, created ? 'station_enrolled' : 'station_rekeyed', { chip, station: device.name });
     res.status(created ? 201 : 200).json({ device, apiKey });
   });
 

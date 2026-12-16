@@ -5,40 +5,54 @@ import { ingestReadings } from '../readings.js';
 
 const MAX_FUTURE_MS = 5 * 60 * 1000;
 
-const num = (min, max) => z.number().finite().min(min).max(max).nullish();
+// Allowed range of each value. A value outside its range (for example a sensor's "not available"
+// code) is dropped and logged, and the rest of the reading is kept; one bad value must not cost the
+// station its whole reading. A reading with no measurement left is skipped.
+const RANGES = {
+  pm1: [0, 1000],
+  pm25: [0, 1000],
+  pm4: [0, 1000],
+  pm10: [0, 1000],
+  voc_index: [0, 500],
+  nox_index: [0, 500],
+  temperature: [-40, 85],
+  humidity: [0, 100],
+  // Power monitor (INA219): pack voltage and current (+ charging / − discharging).
+  battery_voltage: [0, 30],
+  battery_current: [-20, 20],
+  // GPS fix from the station's modem, when available.
+  latitude: [-90, 90],
+  longitude: [-180, 180],
+};
+const MEASUREMENTS = Object.keys(RANGES).filter((k) => k !== 'latitude' && k !== 'longitude');
+const inRange = (key, v) => v == null || (v >= RANGES[key][0] && v <= RANGES[key][1]);
+
+const num = z.number().finite().nullish();
 const readingSchema = z
   .object({
     // Optional: devices without a real-time clock can omit it and the server time is used.
     recorded_at: z.iso.datetime({ offset: true }).optional(),
-    pm1: num(0, 1000),
-    pm25: num(0, 1000),
-    pm4: num(0, 1000),
-    pm10: num(0, 1000),
-    voc_index: num(0, 500),
-    nox_index: num(0, 500),
-    temperature: num(-40, 85),
-    humidity: num(0, 100),
-    // Power monitor (INA219): pack voltage and current (+ charging / − discharging).
-    battery_voltage: num(0, 30),
-    battery_current: num(-20, 20),
+    ...Object.fromEntries(Object.keys(RANGES).map((k) => [k, num])),
     network: z.enum(['wifi', 'lte']).nullish(),
-    // GPS fix from the station's modem, when available.
-    latitude: num(-90, 90),
-    longitude: num(-180, 180),
   })
   .refine((r) => (r.latitude == null) === (r.longitude == null), { message: 'latitude and longitude must be sent together' })
   .transform((r) => {
+    const dropped = Object.keys(RANGES).filter((k) => !inRange(k, r[k])).map((k) => `${k}=${r[k]}`);
+    const out = { ...r };
+    for (const k of Object.keys(RANGES)) if (!inRange(k, r[k])) out[k] = null;
+    if (out.latitude == null || out.longitude == null) out.latitude = out.longitude = null;
     const now = Date.now();
     let ts = r.recorded_at ? Date.parse(r.recorded_at) : now;
     if (ts > now + MAX_FUTURE_MS) ts = now; // device clock is wrong; trust the server
-    return { ...r, recorded_at: new Date(ts).toISOString() };
+    return { reading: { ...out, recorded_at: new Date(ts).toISOString() }, dropped };
   });
 
-// Accepts a single reading, or { readings: [...] } for devices that buffer while offline.
-const payloadSchema = z.union([
+// Accepts { readings: [...] } (devices that buffer while offline) or a single reading. A body with
+// "readings" is always checked as a batch, never read as an empty single reading.
+const payloadSchema = z.preprocess(
+  (body) => (body && typeof body === 'object' && !Array.isArray(body) && 'readings' in body ? body : { readings: [body] }),
   z.object({ readings: z.array(readingSchema).min(1).max(500) }),
-  readingSchema.transform((r) => ({ readings: [r] })),
-]);
+);
 
 export default function ingestRouter(realtime) {
   const router = Router();
@@ -48,7 +62,15 @@ export default function ingestRouter(realtime) {
    * Header: X-Device-Key: gnh_...
    */
   router.post('/', requireDevice, async (req, res) => {
-    const { readings } = payloadSchema.parse(req.body);
+    const parsed = payloadSchema.parse(req.body).readings;
+    const dropped = parsed.flatMap((p) => p.dropped);
+    if (dropped.length) {
+      console.warn(`Ingest from "${req.device.name}": dropped out-of-range value(s) ${[...new Set(dropped)].join(', ')}`);
+    }
+    const readings = parsed.map((p) => p.reading).filter((r) => MEASUREMENTS.some((k) => r[k] != null));
+    if (!readings.length) {
+      return res.status(400).json({ error: 'No valid values in the reading', dropped: [...new Set(dropped)] });
+    }
     const { count, latest } = await ingestReadings(req.device, readings, realtime);
     // The compact status lets the device drive a local LED / buzzer.
     res.status(201).json({ accepted: count, status: { aqi: latest.aqi, level: latest.level, category: latest.category } });

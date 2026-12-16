@@ -235,6 +235,44 @@ test('buffered batch opens and resolves alerts at the readings\' own times', opt
   assert.equal(alerts[1].peak_value, 60);
 });
 
+test('an out-of-range value is dropped and the rest of the reading is kept', opts, async () => {
+  const token = await adminToken();
+  const { body: created } = await enroll('RANGE1', { name: 'Range check' });
+  const key = created.apiKey;
+  const id = created.device.id;
+  const recorded_at = new Date(Date.now() - 60e3).toISOString();
+  // A sensor's "not available" code (NOx 3276.7) must not cost the station its PM, temperature and humidity.
+  const res = await api('/ingest', {
+    method: 'POST',
+    deviceKey: key,
+    body: { readings: [{ recorded_at, pm25: 12, temperature: 30.1, humidity: 71, voc_index: 100, nox_index: 3276.7, network: 'wifi' }] },
+  });
+  assert.equal(res.status, 201);
+  assert.equal(res.body.accepted, 1);
+  const { body } = await api(`/devices/${id}`, { token });
+  const latest = body.device.latest;
+  assert.equal(latest.pm25, 12);
+  assert.equal(latest.temperature, 30.1);
+  assert.equal(latest.humidity, 71);
+  assert.equal(latest.nox_index, null);
+  assert.equal(latest.network, 'wifi');
+  assert.equal(new Date(latest.recorded_at).getTime(), new Date(recorded_at).getTime());
+  assert.ok(latest.aqi > 0);
+
+  // Nothing valid left: rejected, and no empty reading is stored.
+  const bad = await api('/ingest', { method: 'POST', deviceKey: key, body: { readings: [{ pm25: 6553.5, network: 'wifi' }] } });
+  assert.equal(bad.status, 400);
+  assert.deepEqual(bad.body.dropped, ['pm25=6553.5']);
+  const { rows } = await pool.query('SELECT count(*)::int AS n FROM readings WHERE device_id = $1', [id]);
+  assert.equal(rows[0].n, 1);
+
+  // A malformed batch is rejected as a batch, never stored as an empty single reading.
+  assert.equal((await api('/ingest', { method: 'POST', deviceKey: key, body: { readings: [{ pm25: 'high' }] } })).status, 400);
+  assert.equal((await api('/ingest', { method: 'POST', deviceKey: key, body: { readings: [] } })).status, 400);
+  const after = await pool.query('SELECT count(*)::int AS n FROM readings WHERE device_id = $1', [id]);
+  assert.equal(after.rows[0].n, 1);
+});
+
 test('duty-cycled PM is carried forward; battery, network and GPS are stored', opts, async () => {
   const token = await adminToken();
   // A fixed name, so the GPS fix below does not rename it.

@@ -78,6 +78,9 @@ export default function ingestRouter(realtime) {
     }
     const readings = parsed.map((p) => p.reading).filter((r) => MEASUREMENTS.some((k) => r[k] != null));
     if (!readings.length) {
+      console.warn(
+        `Ingest from "${req.device.name}" rejected: no valid values | sent ${JSON.stringify(req.body ?? null).slice(0, 400)}`,
+      );
       return res.status(400).json({ error: 'No valid values in the reading', dropped: [...new Set(dropped)] });
     }
     const { count, latest } = await ingestReadings(req.device, readings, realtime);

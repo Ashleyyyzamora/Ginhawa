@@ -273,6 +273,16 @@ test('an out-of-range value is dropped and the rest of the reading is kept', opt
   assert.equal((await api('/ingest', { method: 'POST', deviceKey: key, body: { readings: [{ pm25: 'high' }] } })).status, 400);
   assert.ok(warned.some((l) => l.includes('"Range check" rejected') && l.includes('readings.0.pm25') && l.includes('"high"')));
   assert.equal((await api('/ingest', { method: 'POST', deviceKey: key, body: { readings: [] } })).status, 400);
+  // An empty reading and broken JSON are rejected and logged too.
+  assert.equal((await api('/ingest', { method: 'POST', deviceKey: key, body: { readings: [{}] } })).status, 400);
+  assert.ok(warned.some((l) => l.includes('"Range check" rejected: no valid values') && l.includes('{"readings":[{}]}')));
+  const broken = await fetch(base + '/ingest', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-device-key': key },
+    body: '{"readings":[{"pm25":ovf}]}',
+  });
+  assert.equal(broken.status, 400);
+  assert.ok(warned.some((l) => l.includes('Malformed JSON body on POST /api/v1/ingest') && l.includes('ovf')));
   const after = await pool.query('SELECT count(*)::int AS n FROM readings WHERE device_id = $1', [id]);
   assert.equal(after.rows[0].n, 1);
 });

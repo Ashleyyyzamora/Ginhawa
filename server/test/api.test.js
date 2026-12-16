@@ -235,7 +235,7 @@ test('buffered batch opens and resolves alerts at the readings\' own times', opt
   assert.equal(alerts[1].peak_value, 60);
 });
 
-test('an out-of-range value is dropped and the rest of the reading is kept', opts, async () => {
+test('an out-of-range value is dropped and the rest of the reading is kept', opts, async (t) => {
   const token = await adminToken();
   const { body: created } = await enroll('RANGE1', { name: 'Range check' });
   const key = created.apiKey;
@@ -266,8 +266,12 @@ test('an out-of-range value is dropped and the rest of the reading is kept', opt
   const { rows } = await pool.query('SELECT count(*)::int AS n FROM readings WHERE device_id = $1', [id]);
   assert.equal(rows[0].n, 1);
 
-  // A malformed batch is rejected as a batch, never stored as an empty single reading.
+  // A malformed batch is rejected as a batch, never stored as an empty single reading, and the
+  // reason is logged with the station's name.
+  const warned = [];
+  t.mock.method(console, 'warn', (...args) => warned.push(args.join(' ')));
   assert.equal((await api('/ingest', { method: 'POST', deviceKey: key, body: { readings: [{ pm25: 'high' }] } })).status, 400);
+  assert.ok(warned.some((l) => l.includes('"Range check" rejected') && l.includes('readings.0.pm25') && l.includes('"high"')));
   assert.equal((await api('/ingest', { method: 'POST', deviceKey: key, body: { readings: [] } })).status, 400);
   const after = await pool.query('SELECT count(*)::int AS n FROM readings WHERE device_id = $1', [id]);
   assert.equal(after.rows[0].n, 1);

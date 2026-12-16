@@ -62,7 +62,16 @@ export default function ingestRouter(realtime) {
    * Header: X-Device-Key: gnh_...
    */
   router.post('/', requireDevice, async (req, res) => {
-    const parsed = payloadSchema.parse(req.body).readings;
+    const result = payloadSchema.safeParse(req.body);
+    if (!result.success) {
+      // Logged so the reason can be seen without the station's Serial Monitor (docker compose logs server).
+      const issues = result.error.issues.slice(0, 5).map((i) => `${i.path.join('.') || 'body'}: ${i.message}`);
+      console.warn(
+        `Ingest from "${req.device.name}" rejected: ${issues.join('; ')} | sent ${JSON.stringify(req.body ?? null).slice(0, 400)}`,
+      );
+      throw result.error; // answered with 400 and the same reasons
+    }
+    const parsed = result.data.readings;
     const dropped = parsed.flatMap((p) => p.dropped);
     if (dropped.length) {
       console.warn(`Ingest from "${req.device.name}": dropped out-of-range value(s) ${[...new Set(dropped)].join(', ')}`);

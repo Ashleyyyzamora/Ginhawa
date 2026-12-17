@@ -102,12 +102,14 @@ export default function DeviceDetail() {
 
   const spanMs = useMemo(() => range.ms, [range]);
 
-  const exportCsv = async () => {
+  // hourly: the average of each hour (to compare with hourly data such as CLENRO's), else every record.
+  const exportCsv = async (hourly = false) => {
     try {
       const from = new Date(Date.now() - 30 * 86400e3).toISOString();
-      const res = await api.exportCsv(id, { from });
+      const res = await api.exportCsv(id, hourly ? { from, bucket: '1h' } : { from });
       const url = URL.createObjectURL(await res.blob());
-      const a = Object.assign(document.createElement('a'), { href: url, download: `${device.name}_readings.csv` });
+      const download = `${device.name}_${hourly ? 'hourly_averages' : 'readings'}.csv`;
+      const a = Object.assign(document.createElement('a'), { href: url, download });
       a.click();
       URL.revokeObjectURL(url);
       toast('CSV downloaded');
@@ -158,7 +160,7 @@ export default function DeviceDetail() {
         </section>
       ) : (
       <>
-      <StationHero reading={r} state={state} lastSeen={device.last_seen_at} now={now} />
+      <StationHero reading={r} day={device.aqi_24h} state={state} lastSeen={device.last_seen_at} now={now} />
 
       <StationStatus device={device} now={now} />
 
@@ -251,7 +253,10 @@ export default function DeviceDetail() {
           // Android's in-app browser can't save downloads; the website can.
           <p className="muted small">To download the readings as a CSV file, open Ginhawa in a web browser.</p>
         ) : (
-          <button className="btn" onClick={exportCsv}><Icon name="download" size={18} /> Download last 30 days (CSV)</button>
+          <div className="export-row">
+            <button className="btn" onClick={() => exportCsv()}><Icon name="download" size={18} /> Download last 30 days (CSV)</button>
+            <button className="btn" onClick={() => exportCsv(true)}><Icon name="download" size={18} /> Hourly averages (CSV)</button>
+          </div>
         )}
       </section>
       {device.forecast && (

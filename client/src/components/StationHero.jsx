@@ -10,7 +10,7 @@ import {
  * IQAir-style hero: the whole card takes the colour of the current AQI category.
  * `state` is the station's data status from stationState() (live / delayed / offline).
  */
-export function StationHero({ reading, state, lastSeen, now }) {
+export function StationHero({ reading, day, state, lastSeen, now }) {
   const level = aqiLevel(reading?.aqi);
   const info = levelInfo(level);
   const main = mainPollutant(reading);
@@ -27,6 +27,13 @@ export function StationHero({ reading, state, lastSeen, now }) {
         </div>
       </div>
       <div className="aqi-hero-details">
+        {day && (
+          // The city's bulletin reports a daily AQI; this is the same averaging, over the last 24 hours.
+          <span className="aqi-hero-day">
+            24-hour AQI: <b>{day.aqi}</b> {levelInfo(aqiLevel(day.aqi)).label}
+            {day.hours < 18 && <span className="aqi-hero-note"> · from {day.hours} of 24 hours</span>}
+          </span>
+        )}
         {main && (
           <span>
             Main pollutant: <b>{METRICS[main].label}</b> {fmtMetric(main, reading[main])} {METRICS[main].unit}

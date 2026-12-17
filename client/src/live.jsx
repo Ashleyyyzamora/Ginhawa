@@ -64,6 +64,7 @@ export function LiveProvider({ children }) {
             ? {
                 ...d,
                 latest: msg.reading,
+                ...('aqi_24h' in msg && { aqi_24h: msg.aqi_24h }),
                 last_seen_at: new Date().toISOString(),
                 ...(msg.location && {
                   latitude: msg.location.latitude,

@@ -189,8 +189,11 @@ test('stations add themselves; viewing is public; the team manages with a passco
   const utc = new Date(cells.at(-1));
   const local = new Date(utc.getTime() + 8 * 3600e3).toISOString().replace('T', ' ').slice(0, 19);
   assert.equal(cells[0], local);
-  // VOC and NOx on the 0-10 scale the app shows: index 120 -> 2.4, index 3 -> 0.06
-  assert.deepEqual([cells[3], cells[4]], ['2.4', '0.06']);
+  // The station's first reading is the first after a start: its unsettled VOC / NOx are left out.
+  assert.deepEqual([cells[3], cells[4]], ['', '']);
+  // Later readings: VOC and NOx on the 0-10 scale the app shows (index 100 -> 2, index 1 -> 0.02).
+  const later = csv.body.split('\n').slice(2).map((l) => l.split(','));
+  assert.ok(later.some((c) => c[3] === '2' && c[4] === '0.02'));
 
   // A second station in the same place gets a distinct name
   const second = await enroll('0011223344AA');
@@ -298,6 +301,57 @@ test('an out-of-range value is dropped and the rest of the reading is kept', opt
   assert.equal(after.rows[0].n, 1);
 });
 
+test('gas warm-up, readings without a time, 24-hour AQI and hourly averages', opts, async () => {
+  const token = await adminToken();
+  const { body: created } = await enroll('WARMUP1', { name: 'Warm-up check' });
+  const key = created.apiKey;
+  const id = created.device.id;
+  const at = (minAgo) => new Date(Date.now() - minAgo * 60e3).toISOString();
+  const send = (readings) => api('/ingest', { method: 'POST', deviceKey: key, body: { readings } });
+
+  // The first reading after a start keeps its particles but not its unsettled VOC / NOx; the next
+  // one (5 minutes later) keeps them; after a 25-minute gap (station off) they are left out again.
+  await send([{ recorded_at: at(60), pm25: 10, pm10: 12, voc_index: 3, nox_index: 1, temperature: 30 }]);
+  await send([{ recorded_at: at(55), pm25: 20, pm10: 22, voc_index: 105, nox_index: 1, temperature: 30 }]);
+  await send([{ recorded_at: at(30), pm25: 30, pm10: 32, voc_index: 4, nox_index: 1, temperature: 31 }]);
+  const { rows } = await pool.query(
+    'SELECT pm25, voc_index, nox_index FROM readings WHERE device_id = $1 ORDER BY recorded_at', [id]);
+  assert.deepEqual(rows.map((r) => [r.pm25, r.voc_index, r.nox_index]), [[10, null, null], [20, 105, 1], [30, null, null]]);
+
+  // A station without a clock buffers readings one cycle apart and sends them without a time: they are
+  // spaced back from the arrival time by one cycle (5 minutes) each, oldest first, not stacked together.
+  const res = await send([{ pm25: 8, pm10: 9, temperature: 30 }, { pm25: 9, pm10: 10, temperature: 30 }]);
+  assert.equal(res.status, 201);
+  const { rows: untimed } = await pool.query(
+    'SELECT pm25, recorded_at FROM readings WHERE device_id = $1 ORDER BY recorded_at DESC LIMIT 2', [id]);
+  assert.deepEqual(untimed.map((r) => r.pm25), [9, 8]);
+  assert.equal(untimed[0].recorded_at - untimed[1].recorded_at, 300e3);
+  assert.ok(Math.abs(Date.now() - untimed[0].recorded_at.getTime()) < 10e3);
+
+  // 24-hour AQI: the mean PM2.5 (15.4) and PM10 (17) of the last 24 hours -> 31 (Good), from 2 clock hours or less.
+  const { body } = await api(`/devices/${id}`, { token });
+  assert.equal(body.device.aqi_24h.records, 5);
+  assert.equal(body.device.aqi_24h.aqi, 31);
+  assert.equal(body.device.aqi_24h.category, 'Good');
+  assert.ok(body.device.aqi_24h.hours >= 1 && body.device.aqi_24h.hours <= 2);
+  // ... and it comes with each live reading.
+  const ws = new WebSocket(wsUrl);
+  await new Promise((r) => ws.on('open', r));
+  const live = nextMessage(ws, 'reading');
+  await send([{ recorded_at: new Date().toISOString(), pm25: 15.4, pm10: 17, temperature: 30 }]);
+  assert.equal((await live).aqi_24h.records, 6);
+  ws.close();
+
+  // Hourly averages: one row per clock hour with its number of records; VOC / NOx on the 0-10 scale.
+  const hourly = await api(`/devices/${id}/export.csv?bucket=1h&from=${encodeURIComponent(at(120))}`);
+  const [head, ...lines] = hourly.body.split('\n');
+  assert.ok(head.startsWith('hour_start (Asia/Manila),records,pm25,pm10,voc (0-10),nox (0-10),temperature'));
+  assert.equal(lines.reduce((n, l) => n + Number(l.split(',')[1]), 0), 6);
+  assert.ok(lines.every((l) => /^\d{4}-\d{2}-\d{2} \d{2}:00,/.test(l)));
+  const voc = lines.map((l) => l.split(',')[4]).filter(Boolean);
+  assert.deepEqual(voc, ['2.1']); // the one settled VOC reading: index 105 / 50
+});
+
 test('duty-cycled PM is carried forward; battery, network and GPS are stored', opts, async () => {
   const token = await adminToken();
   // A fixed name, so the GPS fix below does not rename it.
@@ -330,8 +384,8 @@ test('duty-cycled PM is carried forward; battery, network and GPS are stored', o
   assert.ok(body.device.location_updated_at);
   assert.equal(body.device.online, true);
 
-  // 12 minutes later without a PM measurement: too old to carry, so AQI is unknown.
-  await api('/ingest', { method: 'POST', deviceKey: key, body: at(12, {}) });
+  // Gas-only readings every 5-6 minutes; at minute 12 the PM of minute 0 is too old to carry, so AQI is unknown.
+  await api('/ingest', { method: 'POST', deviceKey: key, body: { readings: [at(6, {}), at(12, {})] } });
   ({ body } = await api(`/devices/${id}`, { token }));
   latest = body.device.latest;
   assert.equal(latest.pm25, null);
@@ -340,7 +394,7 @@ test('duty-cycled PM is carried forward; battery, network and GPS are stored', o
 
   // History keeps PM gaps as gaps (averages ignore missing values).
   const raw = await api(`/devices/${id}/readings?bucket=raw&from=${new Date(t0 - 1000).toISOString()}`, { token });
-  assert.deepEqual(raw.body.points.map((p) => p.pm25), [40, null, null]);
+  assert.deepEqual(raw.body.points.map((p) => p.pm25), [40, null, null, null]);
   const agg = await api(`/devices/${id}/readings?bucket=1h&from=${new Date(t0 - 3600e3).toISOString()}`, { token });
   assert.equal(agg.body.points.find((p) => p.pm25 != null).pm25, 40);
 

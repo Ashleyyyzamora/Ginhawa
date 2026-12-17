@@ -190,10 +190,37 @@ export default function devicesRouter(realtime) {
   const ON_TEN = { voc_index: 'voc (0-10)', nox_index: 'nox (0-10)' };
   const exportColumn = (m) => (ON_TEN[m] ? `round((${m} / 50.0)::numeric, 2)::float8 AS ${m}` : m);
 
-  /** GET /devices/:id/export.csv?from&to — raw readings for analysis in Excel / Python. */
+  // Decimals of the hourly averages (VOC / NOx are on the 0–10 scale).
+  const HOURLY_DECIMALS = { voc_index: 2, nox_index: 2, battery_voltage: 2, battery_current: 3 };
+  const hourlyColumn = (m) => {
+    const avg = ON_TEN[m] ? `avg(${m}) / 50.0` : `avg(${m})`;
+    return `round((${avg})::numeric, ${HOURLY_DECIMALS[m] ?? 1})::float8 AS ${m}`;
+  };
+
+  /**
+   * GET /devices/:id/export.csv?from&to[&bucket=1h] — raw readings for analysis in Excel / Python, or with
+   * bucket=1h the hourly averages (the mean of the records of each clock hour, with their number), which
+   * line up with hourly data such as CLENRO's.
+   */
   router.get('/:id/export.csv', async (req, res) => {
     const device = await loadDevice(req);
     const { fromDate, toDate } = resolveRange({ ...req.query, bucket: 'raw' });
+    const safeName = device.name.replace(/[^a-z0-9-_]+/gi, '_');
+    if (req.query.bucket === '1h') {
+      const { rows } = await query(
+        `SELECT to_char(date_trunc('hour', recorded_at AT TIME ZONE $4), 'YYYY-MM-DD HH24:MI') AS hour_local,
+                count(*)::int AS records,
+                ${EXPORT_METRICS.map(hourlyColumn).join(', ')} FROM readings
+         WHERE device_id = $1 AND recorded_at >= $2 AND recorded_at < $3 GROUP BY 1 ORDER BY 1`,
+        [device.id, fromDate, toDate, config.timezone],
+      );
+      const header = [`hour_start (${config.timezone})`, 'records', ...EXPORT_METRICS.map((m) => ON_TEN[m] ?? m)].join(',');
+      const lines = rows.map((r) =>
+        [r.hour_local, r.records, ...EXPORT_METRICS.map((m) => (r[m] == null ? '' : r[m]))].join(','),
+      );
+      res.type('text/csv').attachment(`${safeName}_hourly_averages.csv`).send([header, ...lines].join('\n'));
+      return;
+    }
     // Local (station) time first, as "YYYY-MM-DD HH:MM:SS" so Excel reads it as a date and time;
     // the UTC timestamp is kept as the last column.
     const { rows } = await query(
@@ -206,7 +233,7 @@ export default function devicesRouter(realtime) {
     const lines = rows.map((r) =>
       [r.local_time, ...EXPORT_METRICS.map((m) => (r[m] == null ? '' : r[m])), r.recorded_at.toISOString()].join(','),
     );
-    const filename = `${device.name.replace(/[^a-z0-9-_]+/gi, '_')}_readings.csv`;
+    const filename = `${safeName}_readings.csv`;
     res.type('text/csv').attachment(filename).send([header, ...lines].join('\n'));
   });
 

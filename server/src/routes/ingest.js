@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { requireDevice } from '../auth.js';
+import { config } from '../config.js';
 import { ingestReadings } from '../readings.js';
 
 const MAX_FUTURE_MS = 5 * 60 * 1000;
@@ -43,8 +44,9 @@ const readingSchema = z
     if (out.latitude == null || out.longitude == null) out.latitude = out.longitude = null;
     const now = Date.now();
     let ts = r.recorded_at ? Date.parse(r.recorded_at) : now;
-    if (ts > now + MAX_FUTURE_MS) ts = now; // device clock is wrong; trust the server
-    return { reading: { ...out, recorded_at: new Date(ts).toISOString() }, dropped };
+    const untimed = !r.recorded_at || ts > now + MAX_FUTURE_MS; // no clock yet, or a wrong one: use server time
+    if (untimed) ts = now;
+    return { reading: { ...out, recorded_at: new Date(ts).toISOString() }, dropped, untimed };
   });
 
 // Accepts { readings: [...] } (devices that buffer while offline) or a single reading. A body with
@@ -72,6 +74,14 @@ export default function ingestRouter(realtime) {
       throw result.error; // answered with 400 and the same reasons
     }
     const parsed = result.data.readings;
+    // Readings without a time of their own were buffered one cycle apart, oldest first, until this upload:
+    // the newest gets the arrival time and each earlier one a cycle before, instead of all the same time.
+    const untimed = parsed.filter((p) => p.untimed);
+    const arrival = Date.now();
+    untimed.forEach((p, i) => {
+      const back = (untimed.length - 1 - i) * config.sensorIntervalSeconds * 1000;
+      p.reading.recorded_at = new Date(arrival - back).toISOString();
+    });
     const dropped = parsed.flatMap((p) => p.dropped);
     if (dropped.length) {
       console.warn(`Ingest from "${req.device.name}": dropped out-of-range value(s) ${[...new Set(dropped)].join(', ')}`);

@@ -1,5 +1,5 @@
 import { withTransaction } from './db.js';
-import { pm25ToAqi, summarize } from './aqi.js';
+import { overallAqi, summarize } from './aqi.js';
 import { nameFromGps } from './geocode.js';
 
 // Numeric columns of a reading (averaged in history queries, exported to CSV).
@@ -44,7 +44,7 @@ export const LAST_PM_SQL = `SELECT pm1, pm25, pm4, pm10, recorded_at FROM readin
  * else when they were measured. Takes the newest one 55 min to 3 h before the latest; none if the
  * station has a gap there. `deviceId` is an SQL expression ('$1' or 'd.id').
  */
-export const prevPmSql = (deviceId) => `SELECT r.pm25, coalesce(r.source_time, r.recorded_at) AS data_time
+export const prevPmSql = (deviceId) => `SELECT r.pm25, r.pm10, coalesce(r.source_time, r.recorded_at) AS data_time
   FROM readings r, (SELECT recorded_at, coalesce(source_time, recorded_at) AS data_time FROM readings
     WHERE device_id = ${deviceId} AND pm25 IS NOT NULL ORDER BY recorded_at DESC LIMIT 1) l
   WHERE r.device_id = ${deviceId} AND r.pm25 IS NOT NULL
@@ -55,12 +55,12 @@ export const prevPmSql = (deviceId) => `SELECT r.pm25, coalesce(r.source_time, r
 
 /**
  * Adds the AQI trend to a summarized reading: how much the AQI changed since the earlier
- * reading `prev` ({ pm25, data_time } from prevPmSql), or null when there is nothing to compare.
+ * reading `prev` ({ pm25, pm10, data_time } from prevPmSql), or null when there is nothing to compare.
  */
 export function withTrend(latest, prev) {
   if (!latest) return null;
   if (latest.aqi == null || prev?.pm25 == null) return { ...latest, trend: null };
-  const before = pm25ToAqi(prev.pm25);
+  const before = overallAqi(prev);
   return {
     ...latest,
     trend: { change: latest.aqi - before, previous_aqi: before, since: new Date(prev.data_time).toISOString() },

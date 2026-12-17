@@ -7,12 +7,12 @@ import Icon from '../components/Icon.jsx';
 import { useLive } from '../live.jsx';
 import { useTheme } from '../theme.js';
 import { ANDROID_APP_URL, useInstall } from '../install.js';
-import { api, isNativeApp, serverLabel } from '../api.js';
+import { api, canChangeServer, isNativeApp, serverLabel } from '../api.js';
 import { ServerForm } from '../components/ConnectServer.jsx';
 
 // Shown until the team writes its own text. **word** is shown in bold; a new line starts a new paragraph.
 const DEFAULT_ABOUT = [
-  "**AQI** is calculated from PM2.5 using the EPA 2024 breakpoints, and a station's colour and category follow its AQI.",
+  "**AQI** follows the Philippine DENR Air Quality Index (Good, Fair, Unhealthy for Sensitive Groups, Very Unhealthy, Acutely Unhealthy, Emergency). It is computed from PM2.5 (DAO 2020-14 breakpoints) and PM10, and the higher of the two is shown, as in the city's air quality bulletin. A station's colour and category follow its AQI.",
   '**VOC** and **NOx** are shown as an index, where 100 (VOC) and 1 (NOx) are the normal level for that spot; higher means more gas than usual, and they have their own status and alerts.',
   "**NO₂**, **CO** and **O₃** are in µg/m³, with the WHO guideline in each reading's info.",
 ].join('\n');
@@ -196,7 +196,7 @@ function ServerRow() {
       <span>Server</span>
       <span className="row-end">
         <span className="muted truncate">{serverLabel()}</span>
-        {isNativeApp && <button className="link-btn" onClick={() => setEditing(true)}>Change</button>}
+        {canChangeServer && <button className="link-btn" onClick={() => setEditing(true)}>Change</button>}
       </span>
     </div>
   );

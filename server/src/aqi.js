@@ -1,38 +1,63 @@
 // Air-quality classification helpers.
 //
-// PM2.5 -> AQI uses the US EPA breakpoints (revised May 2024). The Philippine
-// DENR index uses similar PM2.5 bands, so this is a reasonable default.
+// The AQI follows the Philippine DENR Air Quality Index, the scale CLENRO and the city's continuous
+// ambient air quality bulletin use: six categories over 0-500. PM2.5 uses the breakpoints of DENR
+// Administrative Order 2020-14; PM10 uses the DENR PM10 breakpoints (0-54 Good, 55-154 Fair, ...).
+// The overall AQI is the higher of the two, as in the city's "overall air quality index".
 // VOC / NOx use Sensirion's index scale (SGP40/SGP41/SEN5x sensors), where
 // 100 (VOC) and 1 (NOx) are the "typical" baseline for the location.
 
 export const LEVELS = [
   { level: 0, category: 'Good' },
-  { level: 1, category: 'Moderate' },
+  { level: 1, category: 'Fair' },
   { level: 2, category: 'Unhealthy for Sensitive Groups' },
-  { level: 3, category: 'Unhealthy' },
-  { level: 4, category: 'Very Unhealthy' },
-  { level: 5, category: 'Hazardous' },
+  { level: 3, category: 'Very Unhealthy' },
+  { level: 4, category: 'Acutely Unhealthy' },
+  { level: 5, category: 'Emergency' },
 ];
 
-const PM25_BREAKPOINTS = [
-  // [concLow, concHigh, aqiLow, aqiHigh]
-  [0.0, 9.0, 0, 50],
-  [9.1, 35.4, 51, 100],
-  [35.5, 55.4, 101, 150],
-  [55.5, 125.4, 151, 200],
-  [125.5, 225.4, 201, 300],
-  [225.5, 325.4, 301, 500],
+// [concLow, concHigh, aqiLow, aqiHigh]
+const PM25_BREAKPOINTS = [   // µg/m³, DAO 2020-14 (truncated to 0.1 µg/m³)
+  [0.0, 25.0, 0, 50],
+  [25.1, 35.0, 51, 100],
+  [35.1, 45.0, 101, 150],
+  [45.1, 55.0, 151, 200],
+  [55.1, 90.0, 201, 300],
+  [90.1, 500.0, 301, 500],   // "above 90": the order sets no upper limit; the index is capped at 500
+];
+const PM10_BREAKPOINTS = [   // µg/m³ (truncated to whole µg/m³)
+  [0, 54, 0, 50],
+  [55, 154, 51, 100],
+  [155, 254, 101, 150],
+  [255, 354, 151, 200],
+  [355, 424, 201, 300],
+  [425, 604, 301, 500],
 ];
 
-export function pm25ToAqi(pm25) {
-  if (pm25 == null || Number.isNaN(pm25)) return null;
-  const c = Math.max(0, Math.floor(pm25 * 10) / 10); // EPA: truncate to 0.1 µg/m³
-  if (c > 325.4) return 500;
-  for (const [cLo, cHi, iLo, iHi] of PM25_BREAKPOINTS) {
-    // Treat the gap between bands (e.g. 9.0..9.1) as belonging to the upper band.
+function toIndex(c, table) {
+  const top = table[table.length - 1][1];
+  if (c > top) return 500;
+  for (const [cLo, cHi, iLo, iHi] of table) {
+    // A value in the small gap between two bands (e.g. 25.0..25.1) belongs to the upper band.
     if (c <= cHi) return Math.round(((iHi - iLo) / (cHi - cLo)) * (Math.max(c, cLo) - cLo) + iLo);
   }
   return 500;
+}
+
+export function pm25ToAqi(pm25) {
+  if (pm25 == null || Number.isNaN(pm25)) return null;
+  return toIndex(Math.max(0, Math.floor(pm25 * 10) / 10), PM25_BREAKPOINTS);
+}
+
+export function pm10ToAqi(pm10) {
+  if (pm10 == null || Number.isNaN(pm10)) return null;
+  return toIndex(Math.max(0, Math.floor(pm10)), PM10_BREAKPOINTS);
+}
+
+/** Overall AQI of a reading: the higher of the PM2.5 and PM10 indices (null when neither is measured). */
+export function overallAqi(reading) {
+  const values = [pm25ToAqi(reading?.pm25), pm10ToAqi(reading?.pm10)].filter((v) => v != null);
+  return values.length ? Math.max(...values) : null;
 }
 
 export function aqiLevel(aqi) {
@@ -62,9 +87,9 @@ export function noxLevel(index) {
   return 4;
 }
 
-/** Overall air-quality summary for one reading: the worst of the three pollutants. */
+/** Overall air-quality summary for one reading: the worst of the AQI (PM2.5 / PM10), VOC and NOx. */
 export function summarize(reading) {
-  const aqi = pm25ToAqi(reading.pm25);
+  const aqi = overallAqi(reading);
   const levels = [aqiLevel(aqi), vocLevel(reading.voc_index), noxLevel(reading.nox_index)].filter(
     (l) => l != null,
   );

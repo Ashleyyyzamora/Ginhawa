@@ -142,7 +142,7 @@ test('stations add themselves; viewing is public; the team manages with a passco
     body: { pm1: 30, pm25: 60, pm10: 80, voc_index: 120, nox_index: 3, latitude: 10.0772, longitude: 120.0459 },
   });
   assert.equal(ingest.status, 201);
-  assert.equal(ingest.body.status.aqi, 154);
+  assert.equal(ingest.body.status.aqi, 215); // DENR scale: PM2.5 60 -> 215, PM10 80 -> 63
   assert.equal((await liveReading).reading.pm25, 60);
   assert.equal((await liveAlert).alert.metric, 'pm25');
   const updated = await renamed;
@@ -180,6 +180,15 @@ test('stations add themselves; viewing is public; the team manages with a passco
   assert.equal((await api(`/devices/${device.id}/hourly-profile`)).status, 200);
   const csv = await api(`/devices/${device.id}/export.csv`);
   assert.equal(csv.body.split('\n').length, 5);
+  // Local time (Asia/Manila, UTC+8) comes first; the UTC timestamp is the last column.
+  const [csvHead, csvRow] = csv.body.split('\n');
+  assert.ok(csvHead.startsWith('local_time (Asia/Manila),pm25,pm10,voc_index'));
+  assert.ok(!csvHead.includes('pm1,') && !csvHead.includes('pm4'));
+  assert.ok(csvHead.endsWith(',recorded_at_utc'));
+  const cells = csvRow.split(',');
+  const utc = new Date(cells.at(-1));
+  const local = new Date(utc.getTime() + 8 * 3600e3).toISOString().replace('T', ' ').slice(0, 19);
+  assert.equal(cells[0], local);
 
   // A second station in the same place gets a distinct name
   const second = await enroll('0011223344AA');
@@ -235,7 +244,7 @@ test('buffered batch opens and resolves alerts at the readings\' own times', opt
   assert.equal(alerts[1].peak_value, 60);
 });
 
-test('an out-of-range value is dropped and the rest of the reading is kept', opts, async () => {
+test('an out-of-range value is dropped and the rest of the reading is kept', opts, async (t) => {
   const token = await adminToken();
   const { body: created } = await enroll('RANGE1', { name: 'Range check' });
   const key = created.apiKey;
@@ -266,9 +275,23 @@ test('an out-of-range value is dropped and the rest of the reading is kept', opt
   const { rows } = await pool.query('SELECT count(*)::int AS n FROM readings WHERE device_id = $1', [id]);
   assert.equal(rows[0].n, 1);
 
-  // A malformed batch is rejected as a batch, never stored as an empty single reading.
+  // A malformed batch is rejected as a batch, never stored as an empty single reading, and the
+  // reason is logged with the station's name.
+  const warned = [];
+  t.mock.method(console, 'warn', (...args) => warned.push(args.join(' ')));
   assert.equal((await api('/ingest', { method: 'POST', deviceKey: key, body: { readings: [{ pm25: 'high' }] } })).status, 400);
+  assert.ok(warned.some((l) => l.includes('"Range check" rejected') && l.includes('readings.0.pm25') && l.includes('"high"')));
   assert.equal((await api('/ingest', { method: 'POST', deviceKey: key, body: { readings: [] } })).status, 400);
+  // An empty reading and broken JSON are rejected and logged too.
+  assert.equal((await api('/ingest', { method: 'POST', deviceKey: key, body: { readings: [{}] } })).status, 400);
+  assert.ok(warned.some((l) => l.includes('"Range check" rejected: no valid values') && l.includes('{"readings":[{}]}')));
+  const broken = await fetch(base + '/ingest', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-device-key': key },
+    body: '{"readings":[{"pm25":ovf}]}',
+  });
+  assert.equal(broken.status, 400);
+  assert.ok(warned.some((l) => l.includes('Malformed JSON body on POST /api/v1/ingest') && l.includes('ovf')));
   const after = await pool.query('SELECT count(*)::int AS n FROM readings WHERE device_id = $1', [id]);
   assert.equal(after.rows[0].n, 1);
 });
@@ -296,7 +319,7 @@ test('duty-cycled PM is carried forward; battery, network and GPS are stored', o
   let { body } = await api(`/devices/${id}`, { token });
   let latest = body.device.latest;
   assert.equal(latest.pm25, 40, 'PM carried forward from minute 0');
-  assert.equal(latest.aqi, 112);
+  assert.equal(latest.aqi, 125); // PM2.5 40 -> 125, PM10 50 -> 46
   assert.equal(new Date(latest.pm_recorded_at).getTime(), t0);
   assert.equal(latest.battery_voltage, 3.3);
   assert.equal(latest.network, 'lte');
@@ -338,12 +361,12 @@ test('AQI trend: change since the reading about an hour before, also sent live',
   await api('/ingest', { method: 'POST', deviceKey: key, body: { readings: [at(-30, 8)] } });
   assert.equal(await trendOf(), null);
 
-  // 70 min ago 5 µg/m³ (AQI 28), now 12 µg/m³ (AQI 56). The 30-minute-old reading is too recent to count.
+  // 70 min ago 5 µg/m³ (AQI 10), now 12 µg/m³ (AQI 24). The 30-minute-old reading is too recent to count.
   const ws = new WebSocket(wsUrl);
   await nextMessage(ws, 'ready');
   const live = nextMessage(ws, 'reading');
   await api('/ingest', { method: 'POST', deviceKey: key, body: { readings: [at(-70, 5), at(0, 12)] } });
-  const expected = { change: 28, previous_aqi: 28, since: at(-70).recorded_at };
+  const expected = { change: 14, previous_aqi: 10, since: at(-70).recorded_at };
   assert.deepEqual((await live).reading.trend, expected);
   assert.deepEqual(await trendOf(), expected);
   const { body: list } = await api('/devices');

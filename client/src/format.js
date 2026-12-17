@@ -49,15 +49,16 @@ export const METRICS = {
     scale: [[0, '0–54 Good'], [1, '55–154 Fair'], [2, '155–254 Sensitive groups'], [3, '255–354 Very unhealthy'], [4, '355–424 Acutely unhealthy'], [5, '425+ Emergency']],
     about: 'Coarser particles like road dust, pollen and construction dust. They mostly irritate the nose, throat and eyes.',
   },
+  // VOC / NOx are shown on a 0–10 scale (see toShown below); their levels and scales use the sensor index.
   voc_index: {
-    label: 'VOC index', unit: '', digits: 0, level: vocLevel, threshold: 'voc_threshold',
-    about: 'Volatile organic compounds: gases from fuel, paint, cleaning products, perfume and cooking. 100 is the normal level the sensor learned for this spot; above 100 means more than usual.',
-    scale: [[0, '1–150 Normal'], [1, '151–250 Elevated'], [3, '251–400 High'], [4, '401–500 Very high']],
+    label: 'VOC', unit: '/10', digits: 1, level: vocLevel, threshold: 'voc_threshold',
+    about: 'Volatile organic compounds: gases from fuel, paint, cleaning products, perfume and cooking. Shown from 0 to 10: 2.0 is the normal level the sensor learned for this spot; above 2 means more than usual.',
+    scale: [[0, '0–3.0 Normal'], [1, '3.1–5.0 Elevated'], [3, '5.1–8.0 High'], [4, '8.1–10 Very high']],
   },
   nox_index: {
-    label: 'NOx index', unit: '', digits: 0, level: noxLevel, threshold: 'nox_threshold',
-    about: 'Nitrogen oxides, mainly from vehicle engines and burning. 1 is the normal level for this spot; higher values usually mean traffic or idling vehicles nearby.',
-    scale: [[0, '1–20 Normal'], [1, '21–150 Elevated'], [3, '151–300 High'], [4, '301–500 Very high']],
+    label: 'NOx', unit: '/10', digits: 1, level: noxLevel, threshold: 'nox_threshold',
+    about: 'Nitrogen oxides, mainly from vehicle engines and burning. Shown from 0 to 10: 0 is the normal level for this spot; higher values usually mean traffic or idling vehicles nearby.',
+    scale: [[0, '0–0.4 Normal'], [1, '0.5–3.0 Elevated'], [3, '3.1–6.0 High'], [4, '6.1–10 Very high']],
   },
   // Gases below come from the Open-Meteo forecast station (the SEN55 sensor does not measure them).
   no2: {
@@ -92,7 +93,23 @@ export const AQI_BANDS = [
 ];
 
 export const fmt = (value, digits = 1) => (value == null ? '—' : Number(value).toFixed(digits));
-export const fmtMetric = (metric, value) => fmt(value, METRICS[metric]?.digits ?? 1);
+// VOC and NOx: the SEN55 reports them as indices from 1 to 500 (normal VOC 100, normal NOx 1). People see
+// them on a 0–10 scale, the numbering CLENRO uses: index ÷ 50, so normal VOC is 2.0 and normal NOx 0.0.
+// Readings, thresholds and alerts stay in index units on the server; only what is shown is converted.
+export const INDEX_PER_POINT = 50;
+const ON_TEN = new Set(['voc_index', 'nox_index', 'voc_threshold', 'nox_threshold']);
+/** A value as people see it (VOC / NOx on 0–10; everything else unchanged). */
+export const toShown = (key, v) => (v == null || v === '' || !ON_TEN.has(key) ? v : Number(v) / INDEX_PER_POINT);
+/** A value typed on the 0–10 scale back to the sensor index the server stores. */
+export const fromShown = (key, v) => (!ON_TEN.has(key) ? v : Math.round(Number(v) * INDEX_PER_POINT * 100) / 100);
+/** Rows (chart points, hourly averages) with their VOC / NOx values on the 0–10 scale. */
+export const rowsShown = (rows) =>
+  rows.map((r) => {
+    const o = { ...r };
+    for (const k of ['voc_index', 'nox_index']) if (o[k] != null) o[k] = toShown(k, o[k]);
+    return o;
+  });
+export const fmtMetric = (metric, value) => fmt(toShown(metric, value), METRICS[metric]?.digits ?? 1);
 
 /** Category level (0–5) of an AQI number. The category shown next to an AQI always comes from it. */
 export const aqiLevel = (aqi) => (aqi == null ? null : (AQI_BANDS.find((b) => aqi <= b.to) ?? AQI_BANDS.at(-1)).level);

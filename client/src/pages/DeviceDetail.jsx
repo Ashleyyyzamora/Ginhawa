@@ -9,7 +9,7 @@ import Icon from '../components/Icon.jsx';
 import { HealthTips, HourlyStrip, StationHero, StationStatus } from '../components/StationHero.jsx';
 import { useUi } from '../components/ui.jsx';
 import { usePageTint } from '../tint.js';
-import { METRICS, aqiLevel, duration, fmtDateTime, shownLandmark, stationState } from '../format.js';
+import { METRICS, aqiLevel, duration, fmtDateTime, fmtMetric, rowsShown, shownLandmark, stationState, toShown } from '../format.js';
 
 const RANGES = [
   { key: '1h', label: '1H', ms: 3600e3, bucket: 'raw' },
@@ -20,8 +20,8 @@ const RANGES = [
 
 const VIEWS = [
   { key: 'pm', label: 'PM', series: [{ key: 'pm25', label: 'PM2.5', unit: 'µg/m³' }, { key: 'pm10', label: 'PM10', unit: 'µg/m³' }], threshold: 'pm25_threshold', profile: 'pm25' },
-  { key: 'voc', label: 'VOC', series: [{ key: 'voc_index', label: 'VOC index' }], threshold: 'voc_threshold', digits: 0, profile: 'voc_index' },
-  { key: 'nox', label: 'NOx', series: [{ key: 'nox_index', label: 'NOx index' }], threshold: 'nox_threshold', digits: 0, profile: 'nox_index' },
+  { key: 'voc', label: 'VOC', series: [{ key: 'voc_index', label: 'VOC (0–10)' }], threshold: 'voc_threshold', digits: 1, profile: 'voc_index' },
+  { key: 'nox', label: 'NOx', series: [{ key: 'nox_index', label: 'NOx (0–10)' }], threshold: 'nox_threshold', digits: 1, profile: 'nox_index' },
   { key: 'gas', label: 'NO₂\u00a0·\u00a0O₃', series: [{ key: 'no2', label: 'NO₂', unit: 'µg/m³' }, { key: 'o3', label: 'O₃', unit: 'µg/m³' }] },
   { key: 'co', label: 'CO', series: [{ key: 'co', label: 'CO', unit: 'µg/m³' }], digits: 0 },
   { key: 'temp', label: 'Temp', series: [{ key: 'temperature', label: 'Temperature', unit: '°C' }] },
@@ -193,15 +193,15 @@ export default function DeviceDetail() {
           <div className="chart-empty muted">Loading…</div>
         ) : (
           <HistoryChart
-            points={points}
+            points={rowsShown(points)}
             series={shown.series}
-            threshold={shown.threshold ? device[shown.threshold] : null}
+            threshold={shown.threshold ? toShown(shown.threshold, device[shown.threshold]) : null}
             spanMs={spanMs}
             digits={shown.digits ?? 1}
           />
         )}
         {shown.threshold && shown.series.length === 1 && (
-          <p className="muted small"><span className="legend-dash" /> Alert threshold: {device[shown.threshold]}</p>
+          <p className="muted small"><span className="legend-dash" /> Alert threshold: {toShown(shown.threshold, device[shown.threshold])}</p>
         )}
       </section>
 
@@ -216,7 +216,7 @@ export default function DeviceDetail() {
           ) : profile.length === 0 ? (
             <div className="chart-empty muted">Not enough data yet.</div>
           ) : (
-            <HourlyChart hours={profile} metric={shown.profile} label={METRICS[shown.profile].label} digits={shown.digits ?? 1} />
+            <HourlyChart hours={rowsShown(profile)} metric={shown.profile} label={METRICS[shown.profile].label} digits={shown.digits ?? 1} />
           )}
         </section>
       )}
@@ -234,7 +234,7 @@ export default function DeviceDetail() {
               <li key={a.id} className="alert-row">
                 <span className={`status-dot ${a.resolved_at ? 'off' : 'warn'}`} />
                 <div>
-                  <strong>{METRICS[a.metric].label}</strong> peaked at {a.peak_value}
+                  <strong>{METRICS[a.metric].label}</strong> peaked at {fmtMetric(a.metric, a.peak_value)}
                   <div className="muted small">
                     {fmtDateTime(a.started_at)} · {a.resolved_at ? `lasted ${duration(a.started_at, a.resolved_at)}` : 'ongoing'}
                   </div>

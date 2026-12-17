@@ -186,6 +186,9 @@ export default function devicesRouter(realtime) {
 
   // PM1.0 and PM4.0 are still stored but not exported or shown: the AQI and the city's monitoring use PM2.5 and PM10.
   const EXPORT_METRICS = METRICS.filter((m) => m !== 'pm1' && m !== 'pm4');
+  // VOC and NOx are exported on the 0–10 scale the app shows (the CLENRO numbering): sensor index ÷ 50.
+  const ON_TEN = { voc_index: 'voc (0-10)', nox_index: 'nox (0-10)' };
+  const exportColumn = (m) => (ON_TEN[m] ? `round((${m} / 50.0)::numeric, 2)::float8 AS ${m}` : m);
 
   /** GET /devices/:id/export.csv?from&to — raw readings for analysis in Excel / Python. */
   router.get('/:id/export.csv', async (req, res) => {
@@ -195,11 +198,11 @@ export default function devicesRouter(realtime) {
     // the UTC timestamp is kept as the last column.
     const { rows } = await query(
       `SELECT recorded_at, to_char(recorded_at AT TIME ZONE $4, 'YYYY-MM-DD HH24:MI:SS') AS local_time,
-              ${EXPORT_METRICS.join(', ')} FROM readings
+              ${EXPORT_METRICS.map(exportColumn).join(', ')} FROM readings
        WHERE device_id = $1 AND recorded_at >= $2 AND recorded_at < $3 ORDER BY recorded_at`,
       [device.id, fromDate, toDate, config.timezone],
     );
-    const header = [`local_time (${config.timezone})`, ...EXPORT_METRICS, 'recorded_at_utc'].join(',');
+    const header = [`local_time (${config.timezone})`, ...EXPORT_METRICS.map((m) => ON_TEN[m] ?? m), 'recorded_at_utc'].join(',');
     const lines = rows.map((r) =>
       [r.local_time, ...EXPORT_METRICS.map((m) => (r[m] == null ? '' : r[m])), r.recorded_at.toISOString()].join(','),
     );

@@ -1,10 +1,15 @@
 import { Capacitor } from '@capacitor/core';
 
 // REST client. The website is served by the server itself (Caddy in production, the Vite proxy in
-// development), so it calls its own address. The Android app runs from files inside the phone, so
-// it needs the server's address: built in with VITE_API_URL, or entered in the app and saved on
-// the phone (connectServer).
+// development), so it calls its own address. The Android app opens its screens from the server too
+// (server.url, set when the APK is built), so app updates arrive without a new APK and it also calls
+// its own address. An APK built with its screens inside (served from https://localhost on the phone)
+// needs the server's address: built in with VITE_API_URL, or entered in the app and saved on the
+// phone (connectServer).
 export const isNativeApp = Capacitor.isNativePlatform();
+const screensFromServer = isNativeApp && window.location.hostname !== 'localhost';
+/** True when the app runs from files inside the phone and can be pointed at another server. */
+export const canChangeServer = isNativeApp && !screensFromServer;
 const SERVER_KEY = 'ginhawa.server';
 const BUILT_IN = (import.meta.env.VITE_API_URL ?? '').trim().replace(/\/+$/, '');
 
@@ -17,11 +22,11 @@ function savedServer() {
 }
 
 /** Base address for API calls; '' means this same site. */
-export const apiBase = () => (isNativeApp ? savedServer() || BUILT_IN : BUILT_IN);
+export const apiBase = () => (canChangeServer ? savedServer() || BUILT_IN : screensFromServer ? '' : BUILT_IN);
 /** The server address to show people. */
 export const serverLabel = () => apiBase() || window.location.origin;
 /** True while the Android app doesn't know its server yet (first start). */
-export const needsServer = () => isNativeApp && !apiBase();
+export const needsServer = () => canChangeServer && !apiBase();
 
 /** Cleans up a typed address: "abc.example.com/" becomes "https://abc.example.com". */
 export function normalizeServer(input) {

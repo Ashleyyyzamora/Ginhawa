@@ -7,6 +7,10 @@
 #                            Without it each build has a new key, and installing an update
 #                            needs the old app removed first.
 #   variable SERVER_URL      the server address built into the app (default: https://ginhawa.site).
+#
+# The app opens its screens from SERVER_URL (Capacitor server.url), so an update to the server's
+# website reaches the app without a new APK. Only changes to the Android shell itself need one.
+# Without a connection it shows offline.html, which tries the server again.
 name: Android app
 
 on:
@@ -49,7 +53,16 @@ jobs:
         run: |
           npm ci
           npm run build
+          # Open the screens from the server; show offline.html when it can't be reached.
+          sed -i "s#__SERVER_URL__#${VITE_API_URL}#g" dist/offline.html
+          node -e '
+            const fs = require("fs");
+            const c = JSON.parse(fs.readFileSync("capacitor.config.json", "utf8"));
+            c.server = { ...c.server, url: process.env.VITE_API_URL, errorPath: "offline.html" };
+            fs.writeFileSync("capacitor.config.json", JSON.stringify(c, null, 2) + "\n");
+          '
           npx cap sync android
+          cat android/app/src/main/assets/capacitor.config.json
 
       - name: Signing key
         env:

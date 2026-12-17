@@ -7,7 +7,7 @@ import Icon from '../components/Icon.jsx';
 import { useLive } from '../live.jsx';
 import { useTheme } from '../theme.js';
 import { ANDROID_APP_URL, useInstall } from '../install.js';
-import { api, isNativeApp, serverLabel } from '../api.js';
+import { api, canChangeServer, isNativeApp, serverLabel } from '../api.js';
 import { ServerForm } from '../components/ConnectServer.jsx';
 
 // Shown until the team writes its own text. **word** is shown in bold; a new line starts a new paragraph.
@@ -196,7 +196,7 @@ function ServerRow() {
       <span>Server</span>
       <span className="row-end">
         <span className="muted truncate">{serverLabel()}</span>
-        {isNativeApp && <button className="link-btn" onClick={() => setEditing(true)}>Change</button>}
+        {canChangeServer && <button className="link-btn" onClick={() => setEditing(true)}>Change</button>}
       </span>
     </div>
   );

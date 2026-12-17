@@ -22,8 +22,12 @@
 		root * /srv
 		try_files {path} /index.html
 		header /assets/* Cache-Control "public, max-age=31536000, immutable"
+		# Pages and icons are checked again on every visit, so the website and the Android app
+		# (which opens its screens from here) show an update as soon as it is installed.
+		header @not_assets Cache-Control "no-cache"
 		file_server
 	}
+	@not_assets not path /assets/*
 
 	header {
 		Strict-Transport-Security "max-age=31536000"

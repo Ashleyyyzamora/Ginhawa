@@ -5,6 +5,7 @@ import { useLive } from '../live.jsx';
 import { PageHeader } from '../components/Layout.jsx';
 import { useUi } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
+import { fromShown, toShown } from '../format.js';
 
 const FIELDS = ['name', 'landmark', 'pm25_threshold', 'voc_threshold', 'nox_threshold'];
 const THRESHOLDS = ['pm25_threshold', 'voc_threshold', 'nox_threshold'];
@@ -24,7 +25,8 @@ export default function DeviceSettings() {
   useEffect(() => {
     if (device && !form) {
       setForm({
-        ...Object.fromEntries(FIELDS.map((f) => [f, device[f] ?? ''])),
+        // VOC / NOx thresholds are typed on the 0–10 scale people see; the server keeps the sensor index.
+        ...Object.fromEntries(FIELDS.map((f) => [f, toShown(f, device[f]) ?? ''])),
         name_from_gps: device.name_from_gps,
         latitude: device.latitude ?? '',
         longitude: device.longitude ?? '',
@@ -64,7 +66,7 @@ export default function DeviceSettings() {
     setError(null);
     try {
       const body = { name: form.name, landmark: form.landmark || null, name_from_gps: form.name_from_gps };
-      for (const f of THRESHOLDS) if (form[f] !== '') body[f] = Number(form[f]);
+      for (const f of THRESHOLDS) if (form[f] !== '') body[f] = fromShown(f, Number(form[f]));
       const lat = String(form.latitude).trim();
       const lon = String(form.longitude).trim();
       if (!lat !== !lon) throw new Error('Enter both latitude and longitude, or leave both empty.');
@@ -148,8 +150,8 @@ export default function DeviceSettings() {
           <input inputMode="decimal" value={form.pm25_threshold} onChange={set('pm25_threshold')} />
         </label>
         <div className="form-row">
-          <label>VOC index<input inputMode="decimal" value={form.voc_threshold} onChange={set('voc_threshold')} /></label>
-          <label>NOx index<input inputMode="decimal" value={form.nox_threshold} onChange={set('nox_threshold')} /></label>
+          <label>VOC (0–10)<input inputMode="decimal" value={form.voc_threshold} onChange={set('voc_threshold')} /></label>
+          <label>NOx (0–10)<input inputMode="decimal" value={form.nox_threshold} onChange={set('nox_threshold')} /></label>
         </div>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn btn-primary" disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</button>

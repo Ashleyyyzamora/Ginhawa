@@ -5,7 +5,7 @@ import { useAdmin } from '../auth.jsx';
 import { useLive } from '../live.jsx';
 import { PageHeader } from '../components/Layout.jsx';
 import { useUi } from '../components/ui.jsx';
-import { METRICS, duration, fmtDateTime } from '../format.js';
+import { METRICS, duration, fmtDateTime, fmtMetric } from '../format.js';
 
 export default function Alerts() {
   const { subscribe } = useLive();
@@ -61,8 +61,8 @@ export default function Alerts() {
                   <Link to={`/devices/${a.device_id}`} className="link truncate">{a.device_name}</Link>
                 </div>
                 <p>
-                  <strong>{m.label}</strong> reached <strong>{a.peak_value}{m.unit && ` ${m.unit}`}</strong>{' '}
-                  <span className="muted">(threshold {a.threshold})</span>
+                  <strong>{m.label}</strong> reached <strong>{fmtMetric(a.metric, a.peak_value)}{m.unit && ` ${m.unit}`}</strong>{' '}
+                  <span className="muted">(threshold {fmtMetric(a.metric, a.threshold)})</span>
                 </p>
                 <p className="muted small">
                   Started {fmtDateTime(a.started_at)} · {a.resolved_at ? `lasted ${duration(a.started_at, a.resolved_at)}` : `ongoing for ${duration(a.started_at)}`}

@@ -182,13 +182,15 @@ test('stations add themselves; viewing is public; the team manages with a passco
   assert.equal(csv.body.split('\n').length, 5);
   // Local time (Asia/Manila, UTC+8) comes first; the UTC timestamp is the last column.
   const [csvHead, csvRow] = csv.body.split('\n');
-  assert.ok(csvHead.startsWith('local_time (Asia/Manila),pm25,pm10,voc_index'));
+  assert.ok(csvHead.startsWith('local_time (Asia/Manila),pm25,pm10,voc (0-10),nox (0-10),'));
   assert.ok(!csvHead.includes('pm1,') && !csvHead.includes('pm4'));
   assert.ok(csvHead.endsWith(',recorded_at_utc'));
   const cells = csvRow.split(',');
   const utc = new Date(cells.at(-1));
   const local = new Date(utc.getTime() + 8 * 3600e3).toISOString().replace('T', ' ').slice(0, 19);
   assert.equal(cells[0], local);
+  // VOC and NOx on the 0-10 scale the app shows: index 120 -> 2.4, index 3 -> 0.06
+  assert.deepEqual([cells[3], cells[4]], ['2.4', '0.06']);
 
   // A second station in the same place gets a distinct name
   const second = await enroll('0011223344AA');

@@ -28,7 +28,7 @@ const VIEWS = [
   { key: 'rh', label: 'Humidity', series: [{ key: 'humidity', label: 'Humidity', unit: '%' }], digits: 0 },
 ];
 
-const TILES = ['pm25', 'voc_index', 'nox_index', 'pm10', 'pm1', 'pm4', 'no2', 'co', 'o3', 'temperature', 'humidity'];
+const TILES = ['pm25', 'voc_index', 'nox_index', 'pm10', 'no2', 'co', 'o3', 'temperature', 'humidity'];
 const MAIN = ['pm25', 'voc_index', 'nox_index'];
 
 export default function DeviceDetail() {
@@ -82,7 +82,7 @@ export default function DeviceDetail() {
           // Plot PM only where it was actually measured in this upload (not carried forward).
           const r = msg.reading;
           const measured = r.pm_recorded_at === r.recorded_at;
-          const point = { ...r, t: r.recorded_at, ...(!measured && { pm1: null, pm25: null, pm4: null, pm10: null }) };
+          const point = { ...r, t: r.recorded_at, ...(!measured && { pm25: null, pm10: null }) };
           setPoints((p) => (p ? [...p, point] : p));
         }
         if ((msg.type === 'alert' || msg.type === 'alert_resolved') && msg.alert.device_id === id) {

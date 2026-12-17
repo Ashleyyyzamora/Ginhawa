@@ -3,8 +3,7 @@ import AqiScale from './AqiScale.jsx';
 import Icon from './Icon.jsx';
 import AqiTrend from './AqiTrend.jsx';
 import {
-  HEALTH_TIPS, METRICS, aqiLevel, fmtClock, fmtMetric, fmtTime, levelInfo, mainPollutant, pm25Level,
-  pm25ToAqi, timeAgo,
+  HEALTH_TIPS, METRICS, aqiLevel, fmtClock, fmtMetric, fmtTime, levelInfo, mainPollutant, overallAqi, timeAgo,
 } from '../format.js';
 
 /**
@@ -77,14 +76,14 @@ export function HourlyStrip({ points }) {
     <section className="card">
       <div className="section-head">
         <h2>Last 12 hours</h2>
-        <span className="muted small">Hourly PM2.5 AQI</span>
+        <span className="muted small">Hourly AQI (PM2.5 and PM10)</span>
       </div>
       <ol className="hourly" ref={ref}>
         {points.map((p, i) => {
-          const aqi = pm25ToAqi(p.pm25);
+          const aqi = overallAqi(p);
           const last = i === points.length - 1;
           return (
-            <li key={p.t} className={`lvl-${pm25Level(p.pm25) ?? 'none'}`}>
+            <li key={p.t} className={`lvl-${aqiLevel(aqi) ?? 'none'}`}>
               <span className="hourly-time">{last ? 'This hr' : fmtTime(p.t).replace(':00', '')}</span>
               <span className="hourly-badge">{aqi ?? '—'}</span>
               <span className="hourly-pm">{p.pm25 == null ? '—' : p.pm25.toFixed(0)}<small> µg</small></span>

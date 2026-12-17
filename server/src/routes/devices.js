@@ -184,6 +184,9 @@ export default function devicesRouter(realtime) {
     res.json({ days, timezone: config.timezone, hours: rows });
   });
 
+  // PM1.0 and PM4.0 are still stored but not exported or shown: the AQI and the city's monitoring use PM2.5 and PM10.
+  const EXPORT_METRICS = METRICS.filter((m) => m !== 'pm1' && m !== 'pm4');
+
   /** GET /devices/:id/export.csv?from&to — raw readings for analysis in Excel / Python. */
   router.get('/:id/export.csv', async (req, res) => {
     const device = await loadDevice(req);
@@ -192,13 +195,13 @@ export default function devicesRouter(realtime) {
     // the UTC timestamp is kept as the last column.
     const { rows } = await query(
       `SELECT recorded_at, to_char(recorded_at AT TIME ZONE $4, 'YYYY-MM-DD HH24:MI:SS') AS local_time,
-              ${METRICS.join(', ')} FROM readings
+              ${EXPORT_METRICS.join(', ')} FROM readings
        WHERE device_id = $1 AND recorded_at >= $2 AND recorded_at < $3 ORDER BY recorded_at`,
       [device.id, fromDate, toDate, config.timezone],
     );
-    const header = [`local_time (${config.timezone})`, ...METRICS, 'recorded_at_utc'].join(',');
+    const header = [`local_time (${config.timezone})`, ...EXPORT_METRICS, 'recorded_at_utc'].join(',');
     const lines = rows.map((r) =>
-      [r.local_time, ...METRICS.map((m) => (r[m] == null ? '' : r[m])), r.recorded_at.toISOString()].join(','),
+      [r.local_time, ...EXPORT_METRICS.map((m) => (r[m] == null ? '' : r[m])), r.recorded_at.toISOString()].join(','),
     );
     const filename = `${device.name.replace(/[^a-z0-9-_]+/gi, '_')}_readings.csv`;
     res.type('text/csv').attachment(filename).send([header, ...lines].join('\n'));

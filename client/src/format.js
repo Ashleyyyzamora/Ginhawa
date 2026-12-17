@@ -5,17 +5,25 @@ const DEFAULT_INTERVAL_MS = 5 * 60 * 1000;
 // A station is "Delayed" once an expected update is this late (one missed update, with some slack).
 const DELAY_GRACE_MS = 30 * 1000;
 
+// Philippine DENR Air Quality Index categories, with advice from the cautionary statements in the
+// city's continuous ambient air quality bulletin (CLENRO).
 export const LEVELS = [
-  { label: 'Good', advice: 'Air quality is satisfactory. Enjoy the space.' },
-  { label: 'Moderate', advice: 'Acceptable for most. Unusually sensitive people should limit long stays.' },
+  { label: 'Good', advice: 'Air quality is good.' },
+  { label: 'Fair', advice: 'Air quality is fair.' },
   {
     label: 'Unhealthy for Sensitive Groups',
     short: 'Sensitive',
-    advice: 'Children, the elderly and people with asthma should wear a mask or limit time here.',
+    advice: 'People with respiratory disease, such as asthma, should limit outdoor exertion.',
   },
-  { label: 'Unhealthy', advice: 'Everyone may feel effects. Wear a mask and improve ventilation.' },
-  { label: 'Very Unhealthy', advice: 'Health alert: avoid lingering here and wear an N95 mask.' },
-  { label: 'Hazardous', advice: 'Emergency conditions. Avoid the area.' },
+  {
+    label: 'Very Unhealthy',
+    advice: 'Avoid heavy-traffic areas. People with heart or respiratory disease should stay indoors; postpone unnecessary trips.',
+  },
+  {
+    label: 'Acutely Unhealthy',
+    advice: 'Limit outdoor exertion. People with heart or respiratory disease should stay indoors; postpone unnecessary trips.',
+  },
+  { label: 'Emergency', advice: 'Everyone should stay indoors with windows and doors closed. Avoid all unnecessary travel.' },
 ];
 
 export const levelInfo = (level) =>
@@ -23,26 +31,22 @@ export const levelInfo = (level) =>
 
 export const vocLevel = (v) => (v == null ? null : v <= 150 ? 0 : v <= 250 ? 1 : v <= 400 ? 3 : 4);
 export const noxLevel = (v) => (v == null ? null : v <= 20 ? 0 : v <= 150 ? 1 : v <= 300 ? 3 : 4);
+// DENR breakpoints in µg/m³: PM2.5 from DAO 2020-14, PM10 as in the city's bulletin.
 export const pm25Level = (v) =>
-  v == null ? null : v <= 9 ? 0 : v <= 35.4 ? 1 : v <= 55.4 ? 2 : v <= 125.4 ? 3 : v <= 225.4 ? 4 : 5;
+  v == null ? null : v <= 25 ? 0 : v <= 35 ? 1 : v <= 45 ? 2 : v <= 55 ? 3 : v <= 90 ? 4 : 5;
+export const pm10Level = (v) =>
+  v == null ? null : v < 55 ? 0 : v < 155 ? 1 : v < 255 ? 2 : v < 355 ? 3 : v < 425 ? 4 : 5;
 
 // `about` is the plain-language explanation shown when a reading is tapped.
 export const METRICS = {
-  pm1: {
-    label: 'PM1.0', unit: 'µg/m³', digits: 1,
-    about: 'Ultra-fine particles smaller than 1 micrometre, mostly from smoke and vehicle exhaust. They can reach deep into the lungs and bloodstream.',
-  },
   pm25: {
     label: 'PM2.5', unit: 'µg/m³', digits: 1, level: pm25Level, threshold: 'pm25_threshold',
     about: 'Fine particles (dust, smoke, exhaust) about 30 times thinner than a hair. They are the main pollutant used for the AQI because they go deep into the lungs. In crowds they rise with vehicles, cooking and stirred-up dust.',
-    scale: [[0, '0–9 Good'], [1, '9.1–35.4 Moderate'], [2, '35.5–55.4 Sensitive groups'], [3, '55.5–125.4 Unhealthy'], [4, '125.5–225.4 Very unhealthy'], [5, '225.5+ Hazardous']],
-  },
-  pm4: {
-    label: 'PM4.0', unit: 'µg/m³', digits: 1,
-    about: 'Particles up to 4 micrometres: a mix of fine and coarser dust. Useful for comparing with PM2.5 and PM10.',
+    scale: [[0, '0–25 Good'], [1, '25.1–35 Fair'], [2, '35.1–45 Sensitive groups'], [3, '45.1–55 Very unhealthy'], [4, '55.1–90 Acutely unhealthy'], [5, '90.1+ Emergency']],
   },
   pm10: {
-    label: 'PM10', unit: 'µg/m³', digits: 1,
+    label: 'PM10', unit: 'µg/m³', digits: 1, level: pm10Level,
+    scale: [[0, '0–54 Good'], [1, '55–154 Fair'], [2, '155–254 Sensitive groups'], [3, '255–354 Very unhealthy'], [4, '355–424 Acutely unhealthy'], [5, '425+ Emergency']],
     about: 'Coarser particles like road dust, pollen and construction dust. They mostly irritate the nose, throat and eyes.',
   },
   voc_index: {
@@ -182,23 +186,36 @@ export const fmtTime = (d) => new Date(d).toLocaleTimeString([], { hour: 'numeri
 export const fmtDateTime = (d) =>
   new Date(d).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
-// Same EPA 2024 breakpoints the server uses; needed for the hourly AQI strip.
+// Same DENR breakpoints the server uses (server/src/aqi.js); needed for the hourly AQI strip.
 const PM25_BREAKPOINTS = [
-  [0.0, 9.0, 0, 50],
-  [9.1, 35.4, 51, 100],
-  [35.5, 55.4, 101, 150],
-  [55.5, 125.4, 151, 200],
-  [125.5, 225.4, 201, 300],
-  [225.5, 325.4, 301, 500],
+  [0.0, 25.0, 0, 50],
+  [25.1, 35.0, 51, 100],
+  [35.1, 45.0, 101, 150],
+  [45.1, 55.0, 151, 200],
+  [55.1, 90.0, 201, 300],
+  [90.1, 500.0, 301, 500],
 ];
-export function pm25ToAqi(pm25) {
-  if (pm25 == null || Number.isNaN(pm25)) return null;
-  const c = Math.max(0, Math.floor(pm25 * 10) / 10);
-  if (c > 325.4) return 500;
-  for (const [cLo, cHi, iLo, iHi] of PM25_BREAKPOINTS) {
+const PM10_BREAKPOINTS = [
+  [0, 54, 0, 50],
+  [55, 154, 51, 100],
+  [155, 254, 101, 150],
+  [255, 354, 151, 200],
+  [355, 424, 201, 300],
+  [425, 604, 301, 500],
+];
+function toIndex(c, table) {
+  if (c > table[table.length - 1][1]) return 500;
+  for (const [cLo, cHi, iLo, iHi] of table) {
     if (c <= cHi) return Math.round(((iHi - iLo) / (cHi - cLo)) * (Math.max(c, cLo) - cLo) + iLo);
   }
   return 500;
+}
+export const pm25ToAqi = (v) => (v == null || Number.isNaN(v) ? null : toIndex(Math.max(0, Math.floor(v * 10) / 10), PM25_BREAKPOINTS));
+export const pm10ToAqi = (v) => (v == null || Number.isNaN(v) ? null : toIndex(Math.max(0, Math.floor(v)), PM10_BREAKPOINTS));
+/** Overall AQI: the higher of the PM2.5 and PM10 indices, as in the city's bulletin. */
+export function overallAqi(r) {
+  const values = [pm25ToAqi(r?.pm25), pm10ToAqi(r?.pm10)].filter((v) => v != null);
+  return values.length ? Math.max(...values) : null;
 }
 
 /** Which pollutant is driving the overall level right now. */
@@ -206,6 +223,7 @@ export function mainPollutant(r) {
   if (!r) return null;
   const candidates = [
     ['pm25', pm25Level(r.pm25)],
+    ['pm10', pm10Level(r.pm10)],
     ['voc_index', vocLevel(r.voc_index)],
     ['nox_index', noxLevel(r.nox_index)],
   ].filter(([, l]) => l != null);
@@ -213,42 +231,39 @@ export function mainPollutant(r) {
   return candidates.reduce((a, b) => (b[1] > a[1] ? b : a))[0];
 }
 
-/** IQAir-style health recommendations for each level. */
+/** Health recommendations for each level, following the DENR cautionary statements. */
 export const HEALTH_TIPS = [
   [
-    { icon: 'activity', text: 'Great time to be here or walk around' },
+    { icon: 'activity', text: 'Good time to be here or walk around' },
     { icon: 'window', text: 'Open windows to let fresh air in' },
   ],
   [
-    { icon: 'activity', text: 'Sensitive people should limit long stays' },
+    { icon: 'activity', text: 'Fine for most activities' },
     { icon: 'window', text: 'Ventilate during quieter hours' },
   ],
   [
-    { icon: 'mask', text: 'Sensitive groups should wear a mask' },
-    { icon: 'activity', text: 'Reduce strenuous activity here' },
-    { icon: 'window', text: 'Close nearby windows' },
+    { icon: 'activity', text: 'People with asthma or other respiratory disease should limit outdoor exertion' },
+    { icon: 'mask', text: 'Sensitive people may wear a mask' },
   ],
   [
-    { icon: 'mask', text: 'Wear a mask (KN95/N95)' },
-    { icon: 'activity', text: 'Avoid exercise and long stays' },
-    { icon: 'window', text: 'Keep windows closed' },
-    { icon: 'fan', text: 'Use an air purifier indoors if available' },
+    { icon: 'avoid', text: 'Avoid heavy-traffic areas' },
+    { icon: 'home', text: 'People with heart or respiratory disease should stay indoors' },
+    { icon: 'activity', text: 'Postpone unnecessary trips' },
   ],
   [
-    { icon: 'mask', text: 'Everyone should wear an N95 mask' },
-    { icon: 'avoid', text: 'Avoid lingering in this area' },
-    { icon: 'window', text: 'Keep windows closed' },
-    { icon: 'fan', text: 'Run an air purifier indoors' },
+    { icon: 'activity', text: 'Limit outdoor exertion' },
+    { icon: 'home', text: 'People with heart or respiratory disease should stay indoors' },
+    { icon: 'avoid', text: 'Postpone unnecessary trips' },
   ],
   [
-    { icon: 'avoid', text: 'Avoid the area' },
-    { icon: 'mask', text: 'N95 mask if you must pass through' },
-    { icon: 'home', text: 'Stay indoors with windows closed' },
+    { icon: 'home', text: 'Stay indoors with windows and doors closed' },
+    { icon: 'avoid', text: 'Avoid all unnecessary travel' },
+    { icon: 'mask', text: 'N95 mask if you must go out' },
   ],
 ];
 
 /** Where a value sits on a metric's scale (0..1) for the small gauges on reading tiles. */
 export const GAUGE_MAX = {
-  pm1: 150, pm25: 150, pm4: 200, pm10: 250, voc_index: 500, nox_index: 500,
+  pm25: 150, pm10: 250, voc_index: 500, nox_index: 500,
   no2: 200, co: 10000, o3: 240, temperature: 45, humidity: 100,
 };

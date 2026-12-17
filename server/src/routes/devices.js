@@ -188,14 +188,17 @@ export default function devicesRouter(realtime) {
   router.get('/:id/export.csv', async (req, res) => {
     const device = await loadDevice(req);
     const { fromDate, toDate } = resolveRange({ ...req.query, bucket: 'raw' });
+    // Local (station) time first, as "YYYY-MM-DD HH:MM:SS" so Excel reads it as a date and time;
+    // the UTC timestamp is kept as the last column.
     const { rows } = await query(
-      `SELECT recorded_at, ${METRICS.join(', ')} FROM readings
+      `SELECT recorded_at, to_char(recorded_at AT TIME ZONE $4, 'YYYY-MM-DD HH24:MI:SS') AS local_time,
+              ${METRICS.join(', ')} FROM readings
        WHERE device_id = $1 AND recorded_at >= $2 AND recorded_at < $3 ORDER BY recorded_at`,
-      [device.id, fromDate, toDate],
+      [device.id, fromDate, toDate, config.timezone],
     );
-    const header = ['recorded_at', ...METRICS].join(',');
+    const header = [`local_time (${config.timezone})`, ...METRICS, 'recorded_at_utc'].join(',');
     const lines = rows.map((r) =>
-      [r.recorded_at.toISOString(), ...METRICS.map((m) => (r[m] == null ? '' : r[m]))].join(','),
+      [r.local_time, ...METRICS.map((m) => (r[m] == null ? '' : r[m])), r.recorded_at.toISOString()].join(','),
     );
     const filename = `${device.name.replace(/[^a-z0-9-_]+/gi, '_')}_readings.csv`;
     res.type('text/csv').attachment(filename).send([header, ...lines].join('\n'));

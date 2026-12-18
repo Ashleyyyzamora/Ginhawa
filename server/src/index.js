@@ -5,12 +5,21 @@ import { config } from './config.js';
 import { pool } from './db.js';
 import { migrate } from './migrate.js';
 import { createApp } from './app.js';
+import { loadSessionPolicy } from './auth.js';
 import { createRealtime } from './realtime.js';
 import { createReferenceFeed } from './reference.js';
 
 /** Starts the API + WebSocket server. Exported so tests can boot it on a random port. */
 export async function start({ port = config.port } = {}) {
   await migrate();
+  await loadSessionPolicy();
+  // Weak secrets are easy to guess despite the rate limits.
+  if (config.adminPasscode && config.adminPasscode.length < 10) {
+    console.warn('Warning: ADMIN_PASSCODE is shorter than 10 characters; use a longer passcode.');
+  }
+  if (config.enrollSecret && config.enrollSecret.length < 16) {
+    console.warn('Warning: ENROLL_SECRET is shorter than 16 characters; use a longer secret.');
+  }
 
   // `realtime` needs the HTTP server and the app needs `realtime`, so hand the app a
   // forwarding object and fill it in once the server exists.

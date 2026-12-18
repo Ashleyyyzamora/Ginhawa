@@ -15,14 +15,35 @@ export function secretMatches(given, expected) {
   return crypto.timingSafeEqual(a, b);
 }
 
+// A sign-in is tied to the current passcode: changing ADMIN_PASSCODE signs every device out.
+// The passcode itself is never put in the token, only a short fingerprint of it.
+const passcodeVersion = () =>
+  crypto.createHash('sha256').update(`ginhawa-admin:${config.adminPasscode}`).digest('hex').slice(0, 16);
+
+// "Sign out everywhere": tokens issued before this moment (seconds) are no longer accepted.
+let sessionsAfter = 0;
+export async function loadSessionPolicy() {
+  const { rows } = await query("SELECT value FROM app_settings WHERE key = 'admin_sessions_after'");
+  sessionsAfter = Number(rows[0]?.value ?? 0);
+}
+export async function revokeAdminSessions() {
+  sessionsAfter = Math.floor(Date.now() / 1000);
+  await query(
+    `INSERT INTO app_settings (key, value) VALUES ('admin_sessions_after', $1)
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
+    [String(sessionsAfter)],
+  );
+}
+
 export const signAdminToken = () =>
-  jwt.sign({ role: 'admin' }, config.jwtSecret, { expiresIn: config.jwtExpiresIn });
+  jwt.sign({ role: 'admin', pv: passcodeVersion() }, config.jwtSecret, { expiresIn: config.jwtExpiresIn });
 
 function adminFromRequest(req) {
   const [scheme, token] = (req.get('authorization') ?? '').split(' ');
   if (scheme !== 'Bearer' || !token) return false;
   try {
-    return jwt.verify(token, config.jwtSecret).role === 'admin';
+    const claims = jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] });
+    return claims.role === 'admin' && claims.pv === passcodeVersion() && claims.iat >= sessionsAfter;
   } catch {
     return false;
   }

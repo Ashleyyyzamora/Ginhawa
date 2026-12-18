@@ -1,10 +1,32 @@
+import crypto from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import { requireDevice } from '../auth.js';
 import { config } from '../config.js';
 import { ingestReadings } from '../readings.js';
+import { limiter } from '../security.js';
 
 const MAX_FUTURE_MS = 5 * 60 * 1000;
+// A station keeps at most 20 hours of readings while offline (MAX_BUFFER in the firmware); anything older
+// than 48 hours is refused, so a stolen station key cannot write a made-up history.
+const MAX_AGE_MS = 48 * 3600 * 1000;
+
+// Refused uploads (wrong key, broken data): 20 per 15 minutes from one network.
+const refused = limiter({
+  event: 'ingest_locked',
+  message: 'Too many refused uploads. Try again in {minutes}.',
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  failuresOnly: true,
+});
+// Uploads per station key: a station sends one every 5 minutes (3 per 15 minutes, a few more on retries).
+const perStation = limiter({
+  event: 'ingest_rate_limited',
+  message: 'Too many uploads from this station. Try again in {minutes}.',
+  windowMs: 15 * 60 * 1000,
+  limit: 60,
+  key: (req) => `station:${crypto.createHash('sha256').update(req.get('x-device-key') ?? '').digest('hex')}`,
+});
 
 // Allowed range of each value. A value outside its range (for example a sensor's "not available"
 // code) is dropped and logged, and the rest of the reading is kept; one bad value must not cost the
@@ -46,7 +68,8 @@ const readingSchema = z
     let ts = r.recorded_at ? Date.parse(r.recorded_at) : now;
     const untimed = !r.recorded_at || ts > now + MAX_FUTURE_MS; // no clock yet, or a wrong one: use server time
     if (untimed) ts = now;
-    return { reading: { ...out, recorded_at: new Date(ts).toISOString() }, dropped, untimed };
+    const tooOld = ts < now - MAX_AGE_MS;
+    return { reading: { ...out, recorded_at: new Date(ts).toISOString() }, dropped, untimed, tooOld };
   });
 
 // Accepts { readings: [...] } (devices that buffer while offline) or a single reading. A body with
@@ -63,7 +86,7 @@ export default function ingestRouter(realtime) {
    * POST /api/v1/ingest
    * Header: X-Device-Key: gnh_...
    */
-  router.post('/', requireDevice, async (req, res) => {
+  router.post('/', refused, perStation, requireDevice, async (req, res) => {
     const result = payloadSchema.safeParse(req.body);
     if (!result.success) {
       // Logged so the reason can be seen without the station's Serial Monitor (docker compose logs server).
@@ -82,11 +105,18 @@ export default function ingestRouter(realtime) {
       const back = (untimed.length - 1 - i) * config.sensorIntervalSeconds * 1000;
       p.reading.recorded_at = new Date(arrival - back).toISOString();
     });
+    const old = parsed.filter((p) => p.tooOld);
+    if (old.length) {
+      console.warn(`Ingest from "${req.device.name}": refused ${old.length} reading(s) older than 48 hours`);
+    }
     const dropped = parsed.flatMap((p) => p.dropped);
     if (dropped.length) {
       console.warn(`Ingest from "${req.device.name}": dropped out-of-range value(s) ${[...new Set(dropped)].join(', ')}`);
     }
-    const readings = parsed.map((p) => p.reading).filter((r) => MEASUREMENTS.some((k) => r[k] != null));
+    const readings = parsed
+      .filter((p) => !p.tooOld)
+      .map((p) => p.reading)
+      .filter((r) => MEASUREMENTS.some((k) => r[k] != null));
     if (!readings.length) {
       console.warn(
         `Ingest from "${req.device.name}" rejected: no valid values | sent ${JSON.stringify(req.body ?? null).slice(0, 400)}`,

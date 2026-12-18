@@ -231,7 +231,8 @@ test('stations add themselves; viewing is public; the team manages with a passco
 
 test('buffered batch opens and resolves alerts at the readings\' own times', opts, async () => {
   const { body: created } = await enroll('BATCH0001', { name: 'Buffered' });
-  const t0 = Date.parse('2026-01-01T00:00:00Z');
+  // A batch buffered two hours ago (readings older than 48 hours are refused).
+  const t0 = Math.floor((Date.now() - 2 * 3600e3) / 60000) * 60000;
   const at = (min, pm25) => ({ recorded_at: new Date(t0 + min * 60000).toISOString(), pm25 });
   // Sent out of order on purpose.
   await api('/ingest', {
@@ -350,6 +351,58 @@ test('gas warm-up, readings without a time, 24-hour AQI and hourly averages', op
   assert.ok(lines.every((l) => /^\d{4}-\d{2}-\d{2} \d{2}:00,/.test(l)));
   const voc = lines.map((l) => l.split(',')[4]).filter(Boolean);
   assert.deepEqual(voc, ['2.1']); // the one settled VOC reading: index 105 / 50
+});
+
+test('security limits: sign-in lockout per network, sign out everywhere, old readings, live connections', opts, async (t) => {
+  t.mock.method(console, 'log', () => {});
+  t.mock.method(console, 'warn', () => {});
+  const login = (passcode, ip) =>
+    fetch(base + '/admin/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip },
+      body: JSON.stringify({ passcode }),
+    });
+
+  // Five wrong passcodes from one network lock it for 15 minutes, with the wait in the answer ...
+  for (let i = 0; i < 5; i++) assert.equal((await login('wrong', '198.51.100.7')).status, 401);
+  const locked = await login('team-passcode', '198.51.100.7');
+  assert.equal(locked.status, 429);
+  const lockedBody = await locked.json();
+  assert.match(lockedBody.error, /Too many wrong passcodes\. Try again in 1[45] minutes\./);
+  assert.ok(lockedBody.retry_after_s > 800 && lockedBody.retry_after_s <= 900);
+  assert.ok(Number(locked.headers.get('retry-after')) > 800);
+  // ... while another network can still sign in, and correct sign-ins are never counted.
+  for (let i = 0; i < 6; i++) assert.equal((await login('team-passcode', '198.51.100.8')).status, 200);
+
+  // Sign out everywhere: older sign-ins stop working, the device that asked gets a new one.
+  const first = (await (await login('team-passcode', '198.51.100.9')).json()).token;
+  await new Promise((r) => setTimeout(r, 1100)); // tokens count whole seconds
+  const second = (await (await login('team-passcode', '198.51.100.9')).json()).token;
+  await new Promise((r) => setTimeout(r, 1100));
+  const revoked = await api('/admin/logout-all', { method: 'POST', token: second });
+  assert.equal(revoked.status, 200);
+  assert.equal((await api('/admin/me', { token: first })).status, 401);
+  assert.equal((await api('/admin/me', { token: second })).status, 401);
+  assert.equal((await api('/admin/me', { token: revoked.body.token })).status, 200);
+
+  // Readings older than 48 hours are refused (a stolen key cannot write a made-up history).
+  const { body: created } = await enroll('LIMITS1', { name: 'Limits check' });
+  const old = new Date(Date.now() - 3 * 86400e3).toISOString();
+  const res = await api('/ingest', { method: 'POST', deviceKey: created.apiKey, body: { readings: [{ recorded_at: old, pm25: 5 }] } });
+  assert.equal(res.status, 400);
+  const mixed = await api('/ingest', {
+    method: 'POST',
+    deviceKey: created.apiKey,
+    body: { readings: [{ recorded_at: old, pm25: 5 }, { recorded_at: new Date().toISOString(), pm25: 6 }] },
+  });
+  assert.equal(mixed.body.accepted, 1);
+
+  // Live updates: messages over 1 kB close the connection.
+  const ws = new WebSocket(wsUrl);
+  await new Promise((r) => ws.on('open', r));
+  const closed = new Promise((r) => ws.on('close', (code) => r(code)));
+  ws.send('x'.repeat(2048));
+  assert.equal(await closed, 1009);
 });
 
 test('duty-cycled PM is carried forward; battery, network and GPS are stored', opts, async () => {

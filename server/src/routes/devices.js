@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { query } from '../db.js';
 import { config } from '../config.js';
 import { adminDenied, optionalAdmin } from '../auth.js';
-import { securityEvent } from '../security.js';
+import { limiter, securityEvent } from '../security.js';
 import { HttpError, isUuid } from '../http.js';
 import { METRICS } from '../readings.js';
 import { DEVICE_SELECT, serializeDevice } from '../stations.js';
@@ -202,7 +202,15 @@ export default function devicesRouter(realtime) {
    * bucket=1h the hourly averages (the mean of the records of each clock hour, with their number), which
    * line up with hourly data such as CLENRO's.
    */
-  router.get('/:id/export.csv', async (req, res) => {
+  // CSV files are the heaviest requests: 30 per 10 minutes from one network.
+  const downloads = limiter({
+    event: 'export_rate_limited',
+    message: 'Too many downloads. Try again in {minutes}.',
+    windowMs: 10 * 60 * 1000,
+    limit: 30,
+  });
+
+  router.get('/:id/export.csv', downloads, async (req, res) => {
     const device = await loadDevice(req);
     const { fromDate, toDate } = resolveRange({ ...req.query, bucket: 'raw' });
     const safeName = device.name.replace(/[^a-z0-9-_]+/gi, '_');

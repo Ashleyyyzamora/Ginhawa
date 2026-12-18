@@ -1,19 +1,27 @@
 import { Router } from 'express';
-import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { config } from '../config.js';
 import { generateDeviceKey, hashDeviceKey, secretMatches } from '../auth.js';
 import { HttpError } from '../http.js';
 import { query } from '../db.js';
 import { loadStation, serializeDevice, uniqueName } from '../stations.js';
-import { rateLimitHandler, securityEvent } from '../security.js';
+import { limiter, securityEvent } from '../security.js';
 
-const limiter = rateLimit({
+// Joining: 60 attempts per 15 minutes in all, and 10 refused attempts per hour from one network
+// (a wrong enroll secret is refused), so the team secret cannot be guessed.
+const everyone = limiter({
+  event: 'enroll_rate_limited',
+  message: 'Too many join attempts. Try again in {minutes}.',
   windowMs: 15 * 60 * 1000,
   limit: 60,
-  standardHeaders: true,
-  legacyHeaders: false,
-  handler: rateLimitHandler('enroll_rate_limited', 'Too many join attempts. Try again in 15 minutes.'),
+  shared: true,
+});
+const perClient = limiter({
+  event: 'enroll_locked',
+  message: 'Too many refused join attempts. Try again in {minutes}.',
+  windowMs: 60 * 60 * 1000,
+  limit: 10,
+  failuresOnly: true,
 });
 
 const enrollSchema = z.object({
@@ -32,7 +40,7 @@ export default function enrollRouter(realtime) {
    * A station switched on for the first time adds itself and receives its own device key.
    * Enrolling again (e.g. after reflashing) keeps the station and its history and issues a new key.
    */
-  router.post('/', limiter, async (req, res) => {
+  router.post('/', perClient, everyone, async (req, res) => {
     if (!config.enrollSecret) throw new HttpError(503, 'Enrollment is not set up on the server (ENROLL_SECRET)');
     if (!secretMatches(req.get('x-enroll-secret'), config.enrollSecret)) {
       securityEvent(req, 'enroll_rejected', { reason: 'wrong_secret' });

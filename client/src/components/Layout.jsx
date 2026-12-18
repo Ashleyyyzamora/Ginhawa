@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigationType } from 'react-router-dom';
 import { useLive } from '../live.jsx';
 import Icon from './Icon.jsx';
-import Backdrop from './Backdrop.jsx';
+import { AirFlow } from './Backdrop.jsx';
 import { useTheme } from '../theme.js';
 import { WARN_BEFORE_MS, fmtLeft, useAdmin, useNow } from '../auth.jsx';
 import { useUi } from './ui.jsx';
@@ -50,7 +50,6 @@ export default function Layout() {
 
   return (
     <div className="shell">
-      <Backdrop />
       <div
         className={`ptr ${refreshing ? 'ptr-spinning' : ''}`}
         style={{ height: pull, opacity: Math.min(1, pull / PULL_TRIGGER) }}
@@ -118,12 +117,16 @@ function SignInEnding() {
 }
 
 /**
- * Apple-style large title: the big title scrolls away and a compact bar with the
- * same title (plus back / action buttons) stays pinned at the top.
+ * Page header. Tab pages (no back button) get the blue sky header: a big white title over a blue
+ * gradient with drifting air specks, and the page below it as a white sheet with rounded corners.
+ * Anything passed as children (e.g. the home page's AQI ring) sits inside the blue header.
+ * When the title scrolls away a compact bar with the title stays pinned at the top.
+ * Pages with a back button (a station, settings pages) get a plain bar with the title centred.
  */
-export function PageHeader({ title, subtitle, back, action }) {
+export function PageHeader({ title, subtitle, back, action, brand = false, barTitle, children }) {
   const titleRef = useRef(null);
   const [compact, setCompact] = useState(false);
+  const hero = !back;
   useEffect(() => {
     const el = titleRef.current;
     if (!el || !('IntersectionObserver' in window)) return;
@@ -133,24 +136,51 @@ export function PageHeader({ title, subtitle, back, action }) {
     io.observe(el);
     return () => io.disconnect();
   }, []);
-  return (
-    <>
-      <div className={`navbar ${compact ? 'navbar-compact' : ''}`}>
-        <div className="navbar-side">
-          {back && (
+  if (!hero) {
+    return (
+      <>
+        <div className="navbar navbar-detail">
+          <div className="navbar-side">
             <NavLink to={back} className="nav-btn" aria-label="Back">
               <Icon name="back" />
             </NavLink>
-          )}
+          </div>
+          <h1 className="navbar-title">{title}</h1>
+          <div className="navbar-side navbar-actions">{action}</div>
         </div>
-        <div className="navbar-title" aria-hidden={!compact}>{title}</div>
+        {subtitle && <p className="detail-sub">{subtitle}</p>}
+      </>
+    );
+  }
+  return (
+    <>
+      <div className={`navbar navbar-hero ${compact ? 'navbar-compact' : ''}`}>
+        <div className="navbar-side">{brand && <BrandMark />}</div>
+        <div className="navbar-title" aria-hidden={!compact}>{barTitle ?? title}</div>
         <div className="navbar-side navbar-actions">{action}</div>
       </div>
-      <header className="large-title" ref={titleRef}>
-        <h1>{title}</h1>
-        {subtitle && <p className="muted">{subtitle}</p>}
+      <header className="hero">
+        <AirFlow />
+        <h1 ref={titleRef}>{title}</h1>
+        {subtitle && <p className="hero-sub">{subtitle}</p>}
+        {children}
       </header>
     </>
+  );
+}
+
+/** The app's mark (wind lines) and name, white on the blue header. */
+function BrandMark() {
+  return (
+    <span className="brand-mark">
+      <svg viewBox="0 0 512 512" aria-hidden="true">
+        <rect width="512" height="512" rx="128" fill="#fff" />
+        <path d="M112 212c60 0 60-40 120-40s60 40 120 40 48-24 48-24" fill="none" stroke="#0a66e4" strokeWidth="40" strokeLinecap="round" />
+        <path d="M112 300c60 0 60-40 120-40s60 40 120 40 48-24 48-24" fill="none" stroke="#5aa6f5" strokeWidth="40" strokeLinecap="round" />
+        <path d="M112 388c60 0 60-40 120-40s60 40 120 40" fill="none" stroke="#0a66e4" strokeOpacity=".45" strokeWidth="40" strokeLinecap="round" />
+      </svg>
+      Ginhawa
+    </span>
   );
 }
 

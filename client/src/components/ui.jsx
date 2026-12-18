@@ -83,3 +83,43 @@ export function Sheet({ title, onClose, children }) {
     </dialog>
   );
 }
+
+/**
+ * Full-screen blue chooser: a title, options as dashed pills and a round Cancel button
+ * (e.g. which CSV file to download). Uses the native <dialog> for focus handling and the Esc key.
+ */
+export function Chooser({ title, subtitle, options, onClose }) {
+  const ref = useRef(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog.open) dialog.showModal();
+    const cancel = (e) => {
+      e.preventDefault();
+      onCloseRef.current();
+    };
+    dialog.addEventListener('cancel', cancel);
+    return () => dialog.removeEventListener('cancel', cancel);
+  }, []);
+  return (
+    <dialog ref={ref} className="chooser" aria-label={title}>
+      <div className="chooser-head">
+        <h2>{title}</h2>
+        {subtitle && <p>{subtitle}</p>}
+      </div>
+      <div className="chooser-options">
+        {options.map((o) => (
+          <button key={o.label} className="chooser-pill" onClick={() => { onClose(); o.onPick(); }}>
+            {o.label}
+            {o.hint && <small>{o.hint}</small>}
+          </button>
+        ))}
+      </div>
+      <button className="chooser-cancel" onClick={onClose}>
+        <Icon name="close" size={18} />
+        <span>Cancel</span>
+      </button>
+    </dialog>
+  );
+}

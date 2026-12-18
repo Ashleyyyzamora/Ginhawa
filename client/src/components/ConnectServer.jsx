@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { apiBase, connectServer } from '../api.js';
-import Backdrop from './Backdrop.jsx';
+import { AirFlow } from './Backdrop.jsx';
+import { usePageMode } from '../tint.js';
 
 /** Server address field; on success the app restarts on the new server. */
 export function ServerForm({ submitLabel = 'Connect', onCancel }) {
@@ -37,9 +38,10 @@ export function ServerForm({ submitLabel = 'Connect', onCancel }) {
 
 /** First start of the Android app: ask where the Ginhawa server is. */
 export default function ConnectServer() {
+  usePageMode('blue');
   return (
     <main className="auth-page">
-      <Backdrop />
+      <AirFlow />
       <div className="auth-brand">
         <img src="/icon-192.png" width="84" height="84" alt="" />
         <h1>Ginhawa</h1>

@@ -1,53 +1,129 @@
-import { useEffect, useRef } from 'react';
-import AqiScale from './AqiScale.jsx';
+import { useEffect, useRef, useState } from 'react';
+import { Sheet } from './ui.jsx';
 import Icon from './Icon.jsx';
 import AqiTrend from './AqiTrend.jsx';
 import {
-  HEALTH_TIPS, METRICS, aqiLevel, fmtClock, fmtMetric, fmtTime, levelInfo, mainPollutant, overallAqi, timeAgo,
+  AQI_BANDS, HEALTH_TIPS, METRICS, aqiLevel, fmtClock, fmtMetric, fmtTime, levelInfo, mainPollutant, overallAqi, timeAgo,
 } from '../format.js';
 
 /**
- * IQAir-style hero: the whole card takes the colour of the current AQI category.
- * `state` is the station's data status from stationState() (live / delayed / offline).
+ * Station hero: a glowing orb in the colour of the current AQI category with the number in it, the
+ * category and its advice in words, the trend, the main pollutant, the 24-hour AQI and the station's
+ * weather and status. The (i) button explains the AQI scale. `state` is from stationState().
  */
-export function StationHero({ reading, day, state, lastSeen, now }) {
+export function StationHero({ reading, day, state, lastSeen, now, landmark }) {
+  const [about, setAbout] = useState(false);
   const level = aqiLevel(reading?.aqi);
   const info = levelInfo(level);
   const main = mainPollutant(reading);
+  const dayLevel = day ? aqiLevel(day.aqi) : null;
   return (
-    <section className={`aqi-hero lvl-${level ?? 'none'}`} aria-label="Current air quality">
-      <div className="aqi-hero-top">
-        <div className="aqi-hero-reading">
-          <span className="aqi-hero-num">{reading?.aqi ?? '—'}</span>
-          <span className="aqi-hero-unit">AQI</span>
+    <section className={`orb-hero lvl-${level ?? 'none'}`} aria-label="Current air quality">
+      <div className="orb-head">
+        <div>
+          <h2>Air right now</h2>
+          <p className="muted small">{landmark || `${state.label} · updated ${timeAgo(lastSeen, now)}`}</p>
         </div>
-        <div className="aqi-hero-side">
-          <div className="aqi-hero-cat">{info.label}</div>
-          {state.key !== 'offline' && <AqiTrend reading={reading} />}
-        </div>
+        <button className="icon-btn icon-btn-soft" onClick={() => setAbout(true)} aria-label="About the AQI">
+          <Icon name="info" size={18} />
+        </button>
       </div>
-      <div className="aqi-hero-details">
-        {day && (
-          // The city's bulletin reports a daily AQI; this is the same averaging, over the last 24 hours.
-          <span className="aqi-hero-day">
-            24-hour AQI: <b>{day.aqi}</b> {levelInfo(aqiLevel(day.aqi)).label}
-            {day.hours < 18 && <span className="aqi-hero-note"> · from {day.hours} of 24 hours</span>}
-          </span>
-        )}
+      <div className="orb" role="img" aria-label={reading?.aqi == null ? 'No AQI reading' : `AQI ${reading.aqi}, ${info.label}`}>
+        <span className="orb-num">{reading?.aqi ?? '—'}</span>
+        <span className="orb-unit">AQI</span>
+      </div>
+      <p className="orb-text">
+        <b>{info.label}.</b>{' '}
+        {level != null && /^Air quality is/.test(info.advice) ? `${HEALTH_TIPS[level][0].text}.` : info.advice}
+      </p>
+      <div className="orb-meta">
+        {state.key !== 'offline' && <AqiTrend reading={reading} />}
         {main && (
           <span>
-            Main pollutant: <b>{METRICS[main].label}</b> {fmtMetric(main, reading[main])} {METRICS[main].unit}
+            Main pollutant <b>{METRICS[main].label}</b> {fmtMetric(main, reading[main])} {METRICS[main].unit}
           </span>
         )}
-        <span className="aqi-hero-weather">
-          <span><Icon name="thermo" size={15} /> {fmtMetric('temperature', reading?.temperature)}°C</span>
-          <span><Icon name="drop" size={15} /> {fmtMetric('humidity', reading?.humidity)}%</span>
-          <span>
-            <span className={`status-dot ${state.key}`} aria-hidden="true" /> {state.label} · updated {timeAgo(lastSeen, now)}
-          </span>
-        </span>
       </div>
-      <AqiScale aqi={reading?.aqi} />
+      {day && (
+        // The city's bulletin reports a daily AQI; this is the same averaging, over the last 24 hours.
+        <div className={`orb-day lvl-${dayLevel ?? 'none'}`}>
+          <span className="swatch" aria-hidden="true" />
+          <span>
+            24-hour AQI <b>{day.aqi}</b> {levelInfo(dayLevel).label}
+            {day.hours < 18 && <span className="muted"> · from {day.hours} of 24 hours</span>}
+          </span>
+        </div>
+      )}
+      <div className="orb-chips">
+        <span><Icon name="thermo" size={15} /> {fmtMetric('temperature', reading?.temperature)}°C</span>
+        <span><Icon name="drop" size={15} /> {fmtMetric('humidity', reading?.humidity)}%</span>
+        <span><span className={`status-dot ${state.key}`} aria-hidden="true" /> {state.label} · {timeAgo(lastSeen, now)}</span>
+      </div>
+      {about && (
+        <Sheet title="About the AQI" onClose={() => setAbout(false)}>
+          <p className="muted">
+            The Air Quality Index follows the Philippine DENR scale: it is worked out from PM2.5 and PM10, and the higher
+            of the two is shown. Each category has its own colour.
+          </p>
+          <ul className="scale-list">
+            {AQI_BANDS.map((b) => (
+              <li key={b.level} className={`lvl-${b.level} ${b.level === level ? 'current' : ''}`}>
+                <span className="swatch" aria-hidden="true" /> {b.from}–{b.to} {levelInfo(b.level).label}
+                {b.level === level && <span className="muted small"> ← now</span>}
+              </li>
+            ))}
+          </ul>
+        </Sheet>
+      )}
+    </section>
+  );
+}
+
+const BAR_NAMES = ['Good', 'Fair', 'Sensitive', 'Very unhealthy', 'Acutely unhealthy', 'Emergency'];
+
+/** The six AQI categories as colour bars; the current one stands tall. */
+export function AqiBars({ aqi }) {
+  const level = aqiLevel(aqi);
+  return (
+    <section className="card">
+      <div className="section-head">
+        <h2>AQI scale</h2>
+        <span className="muted small">{aqi == null ? 'No reading' : `Now ${aqi} · ${levelInfo(level).label}`}</span>
+      </div>
+      <div className="aqi-bars" role="img" aria-label={aqi == null ? 'AQI scale, no reading' : `AQI ${aqi} is in ${levelInfo(level).label}`}>
+        {AQI_BANDS.map((b, i) => (
+          <div key={b.level} className={`aqi-bar lvl-${b.level} ${b.level === level ? 'on' : ''}`}>
+            <i />
+            <span>{BAR_NAMES[i]}</span>
+            <small>{b.from}–{b.to}</small>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** Each pollutant's own status in one row (Good / Fair / ...), like a nutrition breakdown. */
+export function PollutantBreakdown({ reading }) {
+  const items = ['pm25', 'pm10', 'voc_index', 'nox_index'].filter((m) => reading?.[m] != null);
+  if (!items.length) return null;
+  return (
+    <section className="card">
+      <div className="section-head">
+        <h2>Pollutant breakdown</h2>
+      </div>
+      <div className="breakdown">
+        {items.map((m) => {
+          const lv = METRICS[m].level?.(reading[m]);
+          const word = lv == null ? '—' : levelInfo(lv).short ?? levelInfo(lv).label;
+          return (
+            <div key={m} className={`lvl-${lv ?? 'none'}`}>
+              <b><span className="swatch" aria-hidden="true" /> {word}</b>
+              <span>{METRICS[m].label.replace(' index', '')}</span>
+            </div>
+          );
+        })}
+      </div>
     </section>
   );
 }

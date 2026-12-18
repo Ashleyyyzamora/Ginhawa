@@ -14,3 +14,14 @@ export function usePageTint(level) {
     };
   }, [level]);
 }
+
+/** A page drawn on the blue sky instead of the white sheet (e.g. Admin login): <html data-page="blue">. */
+export function usePageMode(mode) {
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.page = mode;
+    return () => {
+      delete root.dataset.page;
+    };
+  }, [mode]);
+}

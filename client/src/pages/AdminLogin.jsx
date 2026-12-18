@@ -4,6 +4,7 @@ import { fmtLeft, useAdmin, useNow } from '../auth.jsx';
 import { useUi } from '../components/ui.jsx';
 import { PageHeader } from '../components/Layout.jsx';
 import Icon from '../components/Icon.jsx';
+import { usePageMode } from '../tint.js';
 
 // Small admin login for the Ginhawa team (shared passcode). Reached from Settings → "Admin login".
 // Everyone else uses the app without logging in. After 5 wrong passcodes from one network the server
@@ -34,6 +35,7 @@ export default function AdminLogin() {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const [pause, setPause] = useState(readPause);
+  usePageMode('blue');
 
   if (isAdmin) return <Navigate to="/" replace />;
 

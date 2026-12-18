@@ -39,6 +39,7 @@ const PATHS = {
   station: 'M12 14a2 2 0 100-4 2 2 0 000 4zM16.2 7.8a6 6 0 010 8.4M7.8 16.2a6 6 0 010-8.4M19 5a10 10 0 010 14M5 19A10 10 0 015 5',
   chevron: 'M9 5l7 7-7 7',
   devices: 'M2 4h14v10H2zM17 8h5v12h-5zM6 18h6',
+  wind: 'M3 8h10a3 3 0 10-3-3M3 12h15a3 3 0 11-3 3M3 16h6',
 };
 
 export default function Icon({ name, size = 22, ...props }) {

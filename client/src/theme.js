@@ -4,7 +4,7 @@ import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
 // Theme preference: 'system' follows the phone; 'light' / 'dark' force a theme.
 // The choice is stored per browser and applied as <html data-theme="…">.
 const KEY = 'ginhawa.theme';
-const THEME_COLORS = { light: '#f2f3ef', dark: '#0e100e' };
+const THEME_COLORS = { light: '#ffffff', dark: '#0a0c10' };
 const listeners = new Set();
 
 export function getThemePref() {

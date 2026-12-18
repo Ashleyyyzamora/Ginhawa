@@ -6,10 +6,10 @@ import { PageHeader } from '../components/Layout.jsx';
 import MetricTile from '../components/MetricTile.jsx';
 import { HistoryChart, HourlyChart } from '../components/Charts.jsx';
 import Icon from '../components/Icon.jsx';
-import { HealthTips, HourlyStrip, StationHero, StationStatus } from '../components/StationHero.jsx';
-import { useUi } from '../components/ui.jsx';
+import { AqiBars, HealthTips, HourlyStrip, PollutantBreakdown, StationHero, StationStatus } from '../components/StationHero.jsx';
+import { Chooser, useUi } from '../components/ui.jsx';
 import { usePageTint } from '../tint.js';
-import { METRICS, aqiLevel, duration, fmtDateTime, fmtMetric, rowsShown, shownLandmark, stationState, toShown } from '../format.js';
+import { METRICS, aqiLevel, duration, fmtDateTime, fmtMetric, fmtTime, rowsShown, shownLandmark, stationState, toShown } from '../format.js';
 
 const RANGES = [
   { key: '1h', label: '1H', ms: 3600e3, bucket: 'raw' },
@@ -47,6 +47,7 @@ export default function DeviceDetail() {
   const [profile, setProfile] = useState(null);
   const [alerts, setAlerts] = useState([]);
   const [hourly, setHourly] = useState(null);
+  const [choosing, setChoosing] = useState(false); // the CSV chooser is open
 
   useEffect(() => {
     setPoints(null);
@@ -138,13 +139,20 @@ export default function DeviceDetail() {
     <>
       <PageHeader
         title={device.name}
-        subtitle={shownLandmark(device)}
         back="/"
         action={
-          device.can_manage && (
-            <Link to={`/devices/${id}/settings`} className="icon-btn" aria-label="Station settings">
+          device.can_manage ? (
+            <Link to={`/devices/${id}/settings`} className="nav-btn" aria-label="Station settings">
               <Icon name="gear" />
             </Link>
+          ) : (
+            r?.recorded_at && (
+              <span className="bar-stamp" aria-label="Latest reading">
+                {fmtTime(r.recorded_at)}
+                <br />
+                {new Date(r.recorded_at).toLocaleDateString('en-PH', { day: '2-digit', month: '2-digit', year: '2-digit' }).replace(/\//g, '.')}
+              </span>
+            )
           )
         }
       />
@@ -160,7 +168,11 @@ export default function DeviceDetail() {
         </section>
       ) : (
       <>
-      <StationHero reading={r} day={device.aqi_24h} state={state} lastSeen={device.last_seen_at} now={now} />
+      <StationHero reading={r} day={device.aqi_24h} state={state} lastSeen={device.last_seen_at} now={now} landmark={shownLandmark(device)} />
+
+      <AqiBars aqi={r?.aqi} />
+
+      <PollutantBreakdown reading={r} />
 
       <StationStatus device={device} now={now} />
 
@@ -253,12 +265,20 @@ export default function DeviceDetail() {
           // Android's in-app browser can't save downloads; the website can.
           <p className="muted small">To download the readings as a CSV file, open Ginhawa in a web browser.</p>
         ) : (
-          <div className="export-row">
-            <button className="btn" onClick={() => exportCsv()}><Icon name="download" size={18} /> Download last 30 days (CSV)</button>
-            <button className="btn" onClick={() => exportCsv(true)}><Icon name="download" size={18} /> Hourly averages (CSV)</button>
-          </div>
+          <button className="btn btn-dark" onClick={() => setChoosing(true)}><Icon name="download" size={18} /> Download data</button>
         )}
       </section>
+      {choosing && (
+        <Chooser
+          title="Download the data"
+          subtitle="Last 30 days, as a CSV file for Excel"
+          onClose={() => setChoosing(false)}
+          options={[
+            { label: 'Every reading', hint: 'one row every 5 minutes', onPick: () => exportCsv() },
+            { label: 'Hourly averages', hint: 'to compare with hourly data', onPick: () => exportCsv(true) },
+          ]}
+        />
+      )}
       {device.forecast && (
         // Required credit for the data licences; kept small, only on this station's page.
         <p className="muted small data-credit">

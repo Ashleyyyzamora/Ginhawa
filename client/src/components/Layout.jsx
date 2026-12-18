@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigationType } from 'react-router-dom';
 import { useLive } from '../live.jsx';
 import Icon from './Icon.jsx';
 import Backdrop from './Backdrop.jsx';
@@ -19,6 +19,12 @@ export default function Layout() {
     { to: '/settings', icon: 'gear', label: 'Settings' },
   ];
   const activeTab = tabs.findIndex((t) => (t.end ? location.pathname === t.to : location.pathname.startsWith(t.to)));
+
+  // A newly opened page starts at the top; going back keeps where you were.
+  const navType = useNavigationType();
+  useEffect(() => {
+    if (navType !== 'POP') window.scrollTo(0, 0);
+  }, [location.pathname, navType]);
 
   // Pull-to-refresh (touch only): drag down from the top of the page.
   const [pull, setPull] = useState(0);

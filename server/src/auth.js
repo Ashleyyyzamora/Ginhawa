@@ -35,28 +35,48 @@ export async function revokeAdminSessions() {
   );
 }
 
-export const signAdminToken = () =>
-  jwt.sign({ role: 'admin', pv: passcodeVersion() }, config.jwtSecret, { expiresIn: config.jwtExpiresIn });
+// A sign-in lasts 12 hours (JWT_EXPIRES_IN). "Stay logged in" renews it while it is still valid, for up
+// to 7 days after the passcode was typed (`lat`, kept in every renewed token); then the passcode is needed again.
+export const MAX_SIGNIN_DAYS = 7;
 
+/** A new admin token; `loginAt` (seconds) is when the passcode was typed, kept when a sign-in is renewed. */
+export const signAdminToken = (loginAt = Math.floor(Date.now() / 1000)) =>
+  jwt.sign({ role: 'admin', pv: passcodeVersion(), lat: loginAt }, config.jwtSecret, { expiresIn: config.jwtExpiresIn });
+
+/** The sign-in's times for the app: when it was issued, when it ends and whether it can still be renewed. */
+export function sessionInfo(claims) {
+  const loginAt = claims.lat ?? claims.iat;
+  return {
+    signed_in_at: new Date(loginAt * 1000).toISOString(),
+    issued_at: new Date(claims.iat * 1000).toISOString(),
+    expires_at: new Date(claims.exp * 1000).toISOString(),
+    can_extend: Date.now() / 1000 - loginAt < MAX_SIGNIN_DAYS * 86400,
+    now: new Date().toISOString(), // the server's clock, so the app can count down even if the phone's clock is off
+  };
+}
+
+/** The admin token's claims when the request carries a valid one, else null. */
 function adminFromRequest(req) {
   const [scheme, token] = (req.get('authorization') ?? '').split(' ');
-  if (scheme !== 'Bearer' || !token) return false;
+  if (scheme !== 'Bearer' || !token) return null;
   try {
     const claims = jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] });
-    return claims.role === 'admin' && claims.pv === passcodeVersion() && claims.iat >= sessionsAfter;
+    return claims.role === 'admin' && claims.pv === passcodeVersion() && claims.iat >= sessionsAfter ? claims : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
 /** Marks the request as coming from the team (req.admin) without requiring it. */
 export function optionalAdmin(req, res, next) {
-  req.admin = adminFromRequest(req);
+  req.adminClaims = adminFromRequest(req);
+  req.admin = !!req.adminClaims;
   next();
 }
 
 export function requireAdmin(req, res, next) {
-  req.admin = adminFromRequest(req);
+  req.adminClaims = adminFromRequest(req);
+  req.admin = !!req.adminClaims;
   if (!req.admin) {
     adminDenied(req);
     return res.status(401).json({ error: 'Admin sign-in required' });

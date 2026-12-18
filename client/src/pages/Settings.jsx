@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useAdmin } from '../auth.jsx';
+import { fmtLeft, useAdmin, useNow } from '../auth.jsx';
 import { useUi } from '../components/ui.jsx';
 import { ConnectionPill, PageHeader } from '../components/Layout.jsx';
 import Icon from '../components/Icon.jsx';
@@ -9,6 +9,7 @@ import { useTheme } from '../theme.js';
 import { ANDROID_APP_URL, useInstall } from '../install.js';
 import { api, canChangeServer, isNativeApp, serverLabel } from '../api.js';
 import { ServerForm } from '../components/ConnectServer.jsx';
+import { securityStatus } from './Security.jsx';
 
 // Shown until the team writes its own text. **word** is shown in bold; a new line starts a new paragraph.
 const DEFAULT_ABOUT = [
@@ -118,23 +119,40 @@ const THEMES = [
 
 /** Admin status for the team; the login itself is a small link at the bottom of Settings. */
 function AdminSection() {
-  const { isAdmin, signOut } = useAdmin();
+  const { isAdmin, session, signOut } = useAdmin();
   const { toast } = useUi();
+  const now = useNow(30000);
+  const [security, setSecurity] = useState(null);
+  useEffect(() => {
+    if (isAdmin) api.adminSecurity().then(setSecurity).catch(() => {});
+  }, [isAdmin]);
   if (!isAdmin) return null;
+  const status = securityStatus(security);
   return (
     <section className="group">
       <h2 className="group-title">Admin</h2>
       <div className="group-body">
+        <Link className="row row-link" to="/security">
+          <span className="row-start">
+            <span className={`shield ${status?.tone ?? 'info'}`}><Icon name={status?.tone === 'bad' ? 'lock' : 'shield'} size={16} /></span>
+            Security
+          </span>
+          <span className="row-end muted">{status?.short ?? ''}<Icon name="chevron" size={16} /></span>
+        </Link>
         <div className="row">
           <span>Logged in as admin</span>
           <span className="badge badge-brand">Admin</span>
+        </div>
+        <div className="row">
+          <span>Sign-in ends</span>
+          <span className="muted">in {fmtLeft(session.expires - now)}</span>
         </div>
         <button className="row row-button row-danger" onClick={() => { signOut(); toast('Logged out'); }}>Log out</button>
       </div>
       <p className="group-footer">
         Open a station and tap ⚙ to rename it, set its location and alert thresholds, or remove it. To add a station,
         flash the Ginhawa firmware onto it and switch it on: it joins by itself. Then set its location in its settings
-        and it is named after the barangay there.
+        and it is named after the barangay there. Admin sign-ins end after 12 hours.
       </p>
     </section>
   );

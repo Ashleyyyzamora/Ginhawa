@@ -4,6 +4,8 @@ import { useLive } from '../live.jsx';
 import Icon from './Icon.jsx';
 import Backdrop from './Backdrop.jsx';
 import { useTheme } from '../theme.js';
+import { WARN_BEFORE_MS, fmtLeft, useAdmin, useNow } from '../auth.jsx';
+import { useUi } from './ui.jsx';
 
 const PULL_TRIGGER = 64;
 
@@ -54,6 +56,7 @@ export default function Layout() {
       <main className="content" key={location.pathname} onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd}>
         <Outlet />
       </main>
+      <SignInEnding />
       <div className="edge-fade" aria-hidden="true" />
       <nav className="tabbar" aria-label="Main" style={{ '--tabs': tabs.length, gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}>
         {/* Liquid-glass "lens" that slides to the selected tab (hidden on pages without a tab, e.g. a station). */}
@@ -68,6 +71,42 @@ export default function Layout() {
           </NavLink>
         ))}
       </nav>
+    </div>
+  );
+}
+
+/** 5 minutes before an admin sign-in ends: a banner with a countdown and "Stay logged in". */
+function SignInEnding() {
+  const { session, extend } = useAdmin();
+  const { toast } = useUi();
+  const [dismissed, setDismissed] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const now = useNow(1000);
+  if (!session) return null;
+  const left = session.expires - now;
+  if (left > WARN_BEFORE_MS || left <= 0 || dismissed === session.expires) return null;
+  const stay = async () => {
+    setBusy(true);
+    try {
+      await extend();
+      toast('Logged in for 12 more hours');
+    } catch (err) {
+      toast(err.message, { tone: 'danger' });
+      setDismissed(session.expires);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="exp-banner" role="alert">
+      <div className="exp-text">
+        Admin sign-in ends in <b>{fmtLeft(left, { clock: true })}</b>
+        {!session.canExtend && <span>Log in again with the team passcode after.</span>}
+      </div>
+      {session.canExtend && (
+        <button className="btn btn-primary" onClick={stay} disabled={busy}>Stay logged in</button>
+      )}
+      <button className="icon-btn" onClick={() => setDismissed(session.expires)} aria-label="Dismiss"><Icon name="close" size={18} /></button>
     </div>
   );
 }

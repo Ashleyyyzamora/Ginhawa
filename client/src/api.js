@@ -63,10 +63,11 @@ export const tokenStore = {
 };
 
 export class ApiError extends Error {
-  constructor(status, message, issues) {
+  constructor(status, message, issues, data = {}) {
     super(message);
     this.status = status;
     this.issues = issues;
+    this.data = data; // the whole answer, e.g. tries_left and retry_after_s for a wrong passcode
   }
 }
 
@@ -87,7 +88,7 @@ export async function request(path, { method = 'GET', body, raw = false } = {}) 
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
     const detail = data.issues?.map((i) => `${i.path}: ${i.message}`).join(', ');
-    throw new ApiError(res.status, detail ? `${data.error} (${detail})` : data.error ?? res.statusText, data.issues);
+    throw new ApiError(res.status, detail ? `${data.error} (${detail})` : data.error ?? res.statusText, data.issues, data);
   }
   if (raw) return res;
   return res.status === 204 ? null : res.json();
@@ -96,6 +97,9 @@ export async function request(path, { method = 'GET', body, raw = false } = {}) 
 export const api = {
   adminLogin: (passcode) => request('/admin/login', { method: 'POST', body: { passcode } }),
   adminMe: () => request('/admin/me'),
+  adminRefresh: () => request('/admin/refresh', { method: 'POST' }), // "Stay logged in"
+  adminLogoutAll: () => request('/admin/logout-all', { method: 'POST' }), // signs out the other devices
+  adminSecurity: () => request('/admin/security'),
 
   devices: () => request('/devices'),
   device: (id) => request(`/devices/${id}`),

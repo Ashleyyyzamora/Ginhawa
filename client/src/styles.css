@@ -835,3 +835,50 @@ details > * + * { margin-top: 8px; }
 .about-edit textarea:focus { outline: none; border-color: var(--brand); }
 .about-hint { margin: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* ---------- Security: login pause, sign-in ending, Security page ---------- */
+.lock-card { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 26px 20px; animation: sheet-up 0.3s ease; }
+.lock-card h2 { margin: 4px 0 0; font-size: 1.25rem; }
+.lock-card p { margin: 0; }
+.lock-card .btn { width: 100%; margin-top: 4px; }
+.lock-icon { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--danger); }
+.lock-timer { font-size: 2.6rem; font-weight: 300; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.lock-bar { width: 100%; height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+.lock-bar i { display: block; height: 100%; background: var(--danger); border-radius: 3px; transition: width 0.25s linear; }
+
+.exp-banner {
+  position: fixed; left: 12px; right: 12px; bottom: calc(88px + env(safe-area-inset-bottom)); z-index: 55; max-width: 520px; margin: 0 auto;
+  display: flex; align-items: center; gap: 10px; padding: 10px 8px 10px 16px; border-radius: 18px;
+  background: var(--surface); box-shadow: var(--shadow-lg), 0 0 0 1px var(--border); animation: sheet-up 0.3s ease;
+}
+.exp-text { flex: 1; min-width: 0; font-size: 0.9rem; line-height: 1.3; }
+.exp-text b { display: block; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.exp-text span { display: block; font-size: 0.8rem; color: var(--text-secondary); }
+.exp-banner .btn { min-height: 40px; padding: 0 14px; font-size: 0.85rem; flex: none; }
+
+.row-brand { color: var(--brand); }
+.row-link { color: inherit; text-decoration: none; }
+.row-link:active { background: var(--surface-2); }
+.row-start { display: inline-flex; align-items: center; gap: 12px; min-width: 0; }
+.row-link .row-end { gap: 6px; }
+.shield { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; flex: none; }
+.shield-lg { width: 46px; height: 46px; border-radius: 14px; }
+.shield.ok { background: color-mix(in srgb, var(--success) 18%, transparent); color: var(--success); }
+.shield.warn { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+.shield.bad { background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--danger); }
+.shield.info { background: color-mix(in srgb, var(--brand) 16%, transparent); color: var(--brand); }
+.sec-status { display: flex; gap: 14px; align-items: center; padding: 16px; }
+.sec-status b { display: block; font-size: 1.05rem; }
+.sec-status span { font-size: 0.85rem; color: var(--text-secondary); }
+.sec-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.sec-tile { background: var(--card, var(--surface)); border-radius: 16px; padding: 12px; box-shadow: var(--shadow), 0 0 0 1px var(--border); display: flex; flex-direction: column; gap: 2px; }
+.sec-tile b { font-size: 1.5rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sec-tile span { font-size: 0.75rem; color: var(--text-secondary); line-height: 1.2; }
+.sec-chips { overflow-x: auto; scrollbar-width: none; }
+.ev { display: flex; gap: 12px; align-items: flex-start; padding: 12px 16px; }
+.ev + .ev { border-top: 1px solid var(--border); }
+.ev .shield { margin-top: 1px; }
+.ev-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ev-text b { font-size: 0.92rem; font-weight: 600; }
+.ev-text span { font-size: 0.8rem; color: var(--text-secondary); overflow-wrap: anywhere; }
+.ev time { font-size: 0.8rem; color: var(--text-secondary); flex: none; font-variant-numeric: tabular-nums; }

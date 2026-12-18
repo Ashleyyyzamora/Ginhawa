@@ -32,6 +32,13 @@ const PATHS = {
   'trend-up': 'M3 17l6-6 4 4 8-8M15 7h6v6',
   'trend-down': 'M3 7l6 6 4-4 8 8M15 17h6v-6',
   'trend-same': 'M3 12h18M15 6l6 6-6 6',
+  shield: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM9 12l2 2 4-4',
+  lock: 'M5 11h14v10H5zM8 11V7a4 4 0 018 0v4',
+  login: 'M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4M10 17l5-5-5-5M15 12H3',
+  logout: 'M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9',
+  station: 'M12 14a2 2 0 100-4 2 2 0 000 4zM16.2 7.8a6 6 0 010 8.4M7.8 16.2a6 6 0 010-8.4M19 5a10 10 0 010 14M5 19A10 10 0 015 5',
+  chevron: 'M9 5l7 7-7 7',
+  devices: 'M2 4h14v10H2zM17 8h5v12h-5zM6 18h6',
 };
 
 export default function Icon({ name, size = 22, ...props }) {

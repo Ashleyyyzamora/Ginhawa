@@ -363,8 +363,16 @@ test('security limits: sign-in lockout per network, sign out everywhere, old rea
       body: JSON.stringify({ passcode }),
     });
 
-  // Five wrong passcodes from one network lock it for 15 minutes, with the wait in the answer ...
-  for (let i = 0; i < 5; i++) assert.equal((await login('wrong', '198.51.100.7')).status, 401);
+  // Five wrong passcodes from one network lock it for 15 minutes: each answer says how many tries are left,
+  // the last one how long login is paused ...
+  for (let i = 0; i < 5; i++) {
+    const wrong = await login('wrong', '198.51.100.7');
+    assert.equal(wrong.status, 401);
+    const body = await wrong.json();
+    assert.equal(body.tries_left, 4 - i);
+    if (i === 4) assert.ok(body.retry_after_s > 800 && body.retry_after_s <= 900);
+    else assert.equal(body.retry_after_s, undefined);
+  }
   const locked = await login('team-passcode', '198.51.100.7');
   assert.equal(locked.status, 429);
   const lockedBody = await locked.json();
@@ -385,6 +393,20 @@ test('security limits: sign-in lockout per network, sign out everywhere, old rea
   assert.equal((await api('/admin/me', { token: second })).status, 401);
   assert.equal((await api('/admin/me', { token: revoked.body.token })).status, 200);
 
+  // Stay logged in: 12 more hours, up to 7 days after the passcode was typed.
+  const me = await api('/admin/me', { token: revoked.body.token });
+  assert.ok(me.body.session.can_extend);
+  assert.ok(new Date(me.body.session.expires_at) - Date.now() > 11.9 * 3600e3);
+  await new Promise((r) => setTimeout(r, 1100));
+  const renewed = await api('/admin/refresh', { method: 'POST', token: revoked.body.token });
+  assert.equal(renewed.status, 200);
+  const renewedMe = await api('/admin/me', { token: renewed.body.token });
+  assert.equal(renewedMe.body.session.signed_in_at, me.body.session.signed_in_at);
+  assert.ok(renewedMe.body.session.issued_at > me.body.session.issued_at);
+  const { signAdminToken } = await import('../src/auth.js');
+  const weekOld = signAdminToken(Math.floor(Date.now() / 1000) - 8 * 86400);
+  assert.equal((await api('/admin/refresh', { method: 'POST', token: weekOld })).status, 403);
+
   // Readings older than 48 hours are refused (a stolen key cannot write a made-up history).
   const { body: created } = await enroll('LIMITS1', { name: 'Limits check' });
   const old = new Date(Date.now() - 3 * 86400e3).toISOString();
@@ -396,6 +418,22 @@ test('security limits: sign-in lockout per network, sign out everywhere, old rea
     body: { readings: [{ recorded_at: old, pm25: 5 }, { recorded_at: new Date().toISOString(), pm25: 6 }] },
   });
   assert.equal(mixed.body.accepted, 1);
+
+  // The Security page: events with shortened addresses, and the network whose login is paused.
+  await new Promise((r) => setTimeout(r, 200));
+  const sec = await api('/admin/security', { token: renewed.body.token });
+  assert.equal(sec.status, 200);
+  const kinds = sec.body.events.map((e) => e.event);
+  for (const e of ['admin_login_failed', 'admin_login_paused', 'admin_login_locked', 'admin_login', 'admin_sessions_revoked', 'admin_session_extended', 'readings_too_old']) {
+    assert.ok(kinds.includes(e), `${e} is on the Security page`);
+  }
+  assert.equal(kinds.filter((e) => e === 'readings_too_old').length, 1, 'repeated refusals are kept once per window');
+  assert.ok(sec.body.events.every((e) => !/\.\d+$/.test(e.ip ?? '')), 'no full address is stored');
+  assert.ok(sec.body.events.some((e) => e.ip === '198.51.100.x' && e.event === 'admin_login_paused' && e.detail.count === 5));
+  assert.ok(sec.body.events.some((e) => e.event === 'readings_too_old' && e.detail.station === 'Limits check' && e.kind === 'station'));
+  assert.deepEqual(sec.body.paused.map((p) => p.ip), ['198.51.100.x']);
+  assert.ok(sec.body.session.can_extend);
+  assert.equal((await api('/admin/security')).status, 401);
 
   // Live updates: messages over 1 kB close the connection.
   const ws = new WebSocket(wsUrl);

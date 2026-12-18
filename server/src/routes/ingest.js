@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { requireDevice } from '../auth.js';
 import { config } from '../config.js';
 import { ingestReadings } from '../readings.js';
-import { limiter } from '../security.js';
+import { limiter, securityEvent } from '../security.js';
 
 const MAX_FUTURE_MS = 5 * 60 * 1000;
 // A station keeps at most 20 hours of readings while offline (MAX_BUFFER in the firmware); anything older
@@ -108,6 +108,7 @@ export default function ingestRouter(realtime) {
     const old = parsed.filter((p) => p.tooOld);
     if (old.length) {
       console.warn(`Ingest from "${req.device.name}": refused ${old.length} reading(s) older than 48 hours`);
+      securityEvent(req, 'readings_too_old', { station: req.device.name, count: old.length });
     }
     const dropped = parsed.flatMap((p) => p.dropped);
     if (dropped.length) {

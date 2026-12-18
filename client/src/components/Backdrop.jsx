@@ -3,8 +3,8 @@ import { resolvedTheme } from '../theme.js';
 
 /*
  * Animated page background, behind everything:
- *  - aurora: three soft colour blobs (the air colour, a teal mix and the app's teal) slowly
- *    circling each other. Pure CSS, only transform animates, so it costs almost nothing.
+ *  - sky: a wide glow in the air's colour at the top of the screen that slowly breathes, and a
+ *    fainter sky-blue glow (blob-1, blob-2). Pure CSS, only transform and opacity animate.
  *  - air flow: faint specks drifting sideways like wind, drawn on a canvas at 30 frames a second.
  *    The air quality sets the mood: few light specks when it's Good, more and hazier when worse.
  * Weak phones (class "lite", see motion.js) and "reduce motion" get a still background, no specks.
@@ -142,8 +142,6 @@ export default function Backdrop() {
     <div className="backdrop" aria-hidden="true">
       <span className="blob blob-1" />
       <span className="blob blob-2" />
-      <span className="blob blob-3" />
-      <span className="blob blob-4" />
       <AirFlow />
     </div>
   );

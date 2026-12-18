@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import AqiScale from './AqiScale.jsx';
+import AqiRing from './AqiRing.jsx';
 import Icon from './Icon.jsx';
 import AqiTrend from './AqiTrend.jsx';
 import {
@@ -7,47 +7,47 @@ import {
 } from '../format.js';
 
 /**
- * IQAir-style hero: the whole card takes the colour of the current AQI category.
+ * Station hero: the AQI ring (its colour is the category's), the category in words, the trend,
+ * the main pollutant, the 24-hour AQI and the station's weather and status.
  * `state` is the station's data status from stationState() (live / delayed / offline).
  */
 export function StationHero({ reading, day, state, lastSeen, now }) {
   const level = aqiLevel(reading?.aqi);
   const info = levelInfo(level);
   const main = mainPollutant(reading);
+  const dayLevel = day ? aqiLevel(day.aqi) : null;
   return (
     <section className={`aqi-hero lvl-${level ?? 'none'}`} aria-label="Current air quality">
       <div className="aqi-hero-top">
-        <div className="aqi-hero-reading">
-          <span className="aqi-hero-num">{reading?.aqi ?? '—'}</span>
-          <span className="aqi-hero-unit">AQI</span>
-        </div>
+        <AqiRing aqi={reading?.aqi} size={148} />
         <div className="aqi-hero-side">
+          <span className="aqi-hero-eyebrow">Air right now</span>
           <div className="aqi-hero-cat">{info.label}</div>
           {state.key !== 'offline' && <AqiTrend reading={reading} />}
+          {main && (
+            <span className="aqi-hero-main">
+              Main pollutant <b>{METRICS[main].label}</b> {fmtMetric(main, reading[main])} {METRICS[main].unit}
+            </span>
+          )}
         </div>
       </div>
-      <div className="aqi-hero-details">
-        {day && (
-          // The city's bulletin reports a daily AQI; this is the same averaging, over the last 24 hours.
-          <span className="aqi-hero-day">
-            24-hour AQI: <b>{day.aqi}</b> {levelInfo(aqiLevel(day.aqi)).label}
+      {day && (
+        // The city's bulletin reports a daily AQI; this is the same averaging, over the last 24 hours.
+        <div className={`aqi-hero-day lvl-${dayLevel ?? 'none'}`}>
+          <span className="swatch" aria-hidden="true" />
+          <span>
+            24-hour AQI <b>{day.aqi}</b> {levelInfo(dayLevel).label}
             {day.hours < 18 && <span className="aqi-hero-note"> · from {day.hours} of 24 hours</span>}
           </span>
-        )}
-        {main && (
-          <span>
-            Main pollutant: <b>{METRICS[main].label}</b> {fmtMetric(main, reading[main])} {METRICS[main].unit}
-          </span>
-        )}
-        <span className="aqi-hero-weather">
-          <span><Icon name="thermo" size={15} /> {fmtMetric('temperature', reading?.temperature)}°C</span>
-          <span><Icon name="drop" size={15} /> {fmtMetric('humidity', reading?.humidity)}%</span>
-          <span>
-            <span className={`status-dot ${state.key}`} aria-hidden="true" /> {state.label} · updated {timeAgo(lastSeen, now)}
-          </span>
+        </div>
+      )}
+      <div className="aqi-hero-weather">
+        <span><Icon name="thermo" size={15} /> {fmtMetric('temperature', reading?.temperature)}°C</span>
+        <span><Icon name="drop" size={15} /> {fmtMetric('humidity', reading?.humidity)}%</span>
+        <span>
+          <span className={`status-dot ${state.key}`} aria-hidden="true" /> {state.label} · {timeAgo(lastSeen, now)}
         </span>
       </div>
-      <AqiScale aqi={reading?.aqi} />
     </section>
   );
 }

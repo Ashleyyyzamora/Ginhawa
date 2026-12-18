@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAdmin } from '../auth.jsx';
 import { useLive, useNow } from '../live.jsx';
 import { ConnectionPill, PageHeader, ThemeToggle } from '../components/Layout.jsx';
-import AqiScale from '../components/AqiScale.jsx';
+import AqiRing from '../components/AqiRing.jsx';
 import AqiTrend from '../components/AqiTrend.jsx';
 import Icon from '../components/Icon.jsx';
 import { usePageTint } from '../tint.js';
@@ -65,14 +65,8 @@ function Overview({ devices, now, lastSyncAt, syncing }) {
           <h2 className="overview-title">{title}</h2>
           {worst && <AqiTrend reading={worst.latest} />}
         </div>
-        {aqi != null && (
-          <div className="overview-aqi">
-            <span className="overview-aqi-num">{aqi}</span>
-            <span className="overview-aqi-unit">AQI</span>
-          </div>
-        )}
+        {aqi != null && <AqiRing aqi={aqi} size={104} small />}
       </div>
-      {aqi != null && <AqiScale aqi={aqi} highlight even />}
       <p className="muted small overview-advice">{advice}</p>
       <dl className="overview-stats">
         <div>
@@ -236,6 +230,7 @@ export default function Dashboard() {
       <PageHeader
         title="Stations"
         subtitle="Live air quality in high-foot-traffic areas"
+        brand
         action={
           <>
             <ConnectionPill />

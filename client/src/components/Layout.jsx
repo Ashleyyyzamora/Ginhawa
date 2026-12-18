@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigationType } from 'react-router-dom';
 import { useLive } from '../live.jsx';
 import Icon from './Icon.jsx';
 import Backdrop from './Backdrop.jsx';
@@ -19,6 +19,12 @@ export default function Layout() {
     { to: '/settings', icon: 'gear', label: 'Settings' },
   ];
   const activeTab = tabs.findIndex((t) => (t.end ? location.pathname === t.to : location.pathname.startsWith(t.to)));
+
+  // A newly opened page starts at the top; going back keeps where you were.
+  const navType = useNavigationType();
+  useEffect(() => {
+    if (navType !== 'POP') window.scrollTo(0, 0);
+  }, [location.pathname, navType]);
 
   // Pull-to-refresh (touch only): drag down from the top of the page.
   const [pull, setPull] = useState(0);
@@ -75,6 +81,27 @@ export default function Layout() {
   );
 }
 
+/** The app's mark (wind lines on the sky gradient) and name. */
+function BrandMark() {
+  return (
+    <span className="brand-mark">
+      <svg viewBox="0 0 512 512" aria-hidden="true">
+        <defs>
+          <linearGradient id="brand-sky" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#1fa8f0" />
+            <stop offset="1" stopColor="#1663e0" />
+          </linearGradient>
+        </defs>
+        <rect width="512" height="512" rx="120" fill="url(#brand-sky)" />
+        <path d="M112 212c60 0 60-40 120-40s60 40 120 40 48-24 48-24" fill="none" stroke="#fff" strokeWidth="40" strokeLinecap="round" />
+        <path d="M112 300c60 0 60-40 120-40s60 40 120 40 48-24 48-24" fill="none" stroke="#bfe6ff" strokeWidth="40" strokeLinecap="round" />
+        <path d="M112 388c60 0 60-40 120-40s60 40 120 40" fill="none" stroke="#fff" strokeOpacity=".55" strokeWidth="40" strokeLinecap="round" />
+      </svg>
+      Ginhawa
+    </span>
+  );
+}
+
 /** 5 minutes before an admin sign-in ends: a banner with a countdown and "Stay logged in". */
 function SignInEnding() {
   const { session, extend } = useAdmin();
@@ -115,7 +142,7 @@ function SignInEnding() {
  * Apple-style large title: the big title scrolls away and a compact bar with the
  * same title (plus back / action buttons) stays pinned at the top.
  */
-export function PageHeader({ title, subtitle, back, action }) {
+export function PageHeader({ title, subtitle, back, action, brand = false }) {
   const titleRef = useRef(null);
   const [compact, setCompact] = useState(false);
   useEffect(() => {
@@ -136,6 +163,7 @@ export function PageHeader({ title, subtitle, back, action }) {
               <Icon name="back" />
             </NavLink>
           )}
+          {brand && !back && <BrandMark />}
         </div>
         <div className="navbar-title" aria-hidden={!compact}>{title}</div>
         <div className="navbar-side navbar-actions">{action}</div>

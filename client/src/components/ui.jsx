@@ -85,7 +85,7 @@ export function Sheet({ title, onClose, children }) {
 }
 
 /**
- * Full-screen blue chooser: a title, options as dashed pills and a round Cancel button
+ * Full-screen teal chooser: a title, options as dashed pills and a round Cancel button
  * (e.g. which CSV file to download). Uses the native <dialog> for focus handling and the Esc key.
  */
 export function Chooser({ title, subtitle, options, onClose }) {

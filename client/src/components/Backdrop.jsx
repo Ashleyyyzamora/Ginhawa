@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 
 /*
- * Air flow: faint white specks drifting sideways like wind across the blue sky header, drawn on a
+ * Air flow: faint white specks drifting sideways like wind across the teal sky header, drawn on a
  * canvas the size of the header at 30 frames a second. The air quality sets the mood: few light
  * specks when it's Good, more and hazier when worse (the page's AQI level, set by usePageTint).
  * Weak phones (class "lite", see motion.js) and "reduce motion" get no specks.

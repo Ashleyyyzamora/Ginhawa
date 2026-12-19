@@ -1,6 +1,6 @@
 /* =====================================================================
-   Ginhawa design system: "Open sky"
-   A bright blue sky header (drifting air specks, a glass AQI ring) over a white sheet with rounded
+   Ginhawa design system: "Open sky" in the original Ginhawa colours
+   A teal sky header (drifting air specks, a glass AQI ring) over a white sheet with rounded
    corners; soft grey blocks instead of shadows; Inter for text and numbers, Source Serif 4 for
    station names and explanations; a black pill dock. Light / dark via tokens:
    - no data-theme      -> follows the OS (prefers-color-scheme)
@@ -8,31 +8,33 @@
    ===================================================================== */
 :root {
   color-scheme: light;
-  --bg: #ffffff;
-  --surface: #f3f4f7;
-  --surface-2: #e9ebf0;
-  --surface-3: #dfe2e8;
+  --bg: #f2f3ef;
+  --surface: #ffffff;
+  --surface-2: #f1f2ee;
+  --surface-3: #e7e8e3;
   --card: var(--surface);
-  --border: #e3e6eb;
-  --text: #101216;
-  --text-secondary: #6b7280;
-  --brand: #0a66e4;
+  --border: #e3e4df;
+  --text: #111311;
+  --text-secondary: #5d615a;
+  --brand: #0f766e;
   --brand-ink: #ffffff;
-  --brand-soft: #e6f0fd;
-  --sky: linear-gradient(172deg, #0a62e0 0%, #2384ef 52%, #74b3f6 100%);
-  --sky-solid: #0d67e3;
-  --dock: #0e0f12;
-  --danger: #d93025;
+  --brand-soft: #e1efed;
+  --sky: linear-gradient(172deg, #0b5f58 0%, #0f766e 42%, #1f9e8f 78%, #5cd0bf 100%);
+  --sky-solid: #0f766e;
+  --sky-shade: 3 48 44;
+  --sky-ink: #0f766e;
+  --dock: #111311;
+  --danger: #c5221f;
   --danger-ink: #ffffff;
-  --success: #1e8e3e;
-  --warn: #b06000;
+  --success: #137333;
+  --warn: #b45309;
 
-  /* Charts */
-  --series-1: #0a66e4;
+  /* Charts (categorical slots 1-2 of the validated reference palette) */
+  --series-1: #2a78d6;
   --series-2: #eb6834;
-  --grid: #eceef2;
-  --axis: #c9cdd4;
-  --threshold: #d93025;
+  --grid: #ebebe7;
+  --axis: #c9cac4;
+  --threshold: #c5221f;
 
   /* AQI levels: conventional hues, tuned for legibility. Always paired with a text label. */
   --lvl-0: #1e9e4a;  --lvl-0-ink: #ffffff;
@@ -41,12 +43,12 @@
   --lvl-3: #d92d20;  --lvl-3-ink: #ffffff;
   --lvl-4: #8a3ca8;  --lvl-4-ink: #ffffff;
   --lvl-5: #7e0023;  --lvl-5-ink: #ffffff;
-  --lvl-none: #9aa0aa; --lvl-none-ink: #ffffff;
+  --lvl-none: #9a9d96; --lvl-none-ink: #ffffff;
 
   --radius: 22px;
   --radius-sm: 14px;
   --shadow: none;
-  --shadow-lg: 0 14px 36px rgb(16 18 22 / 0.18);
+  --shadow-lg: 0 14px 36px rgb(17 19 17 / 0.18);
   --nav-h: calc(58px + env(safe-area-inset-top));
   --font-text: 'Inter Variable', -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI', Roboto, sans-serif;
   --font-serif: 'Source Serif 4 Variable', Georgia, 'Times New Roman', serif;
@@ -58,27 +60,29 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
-    --bg: #0a0c10;
-    --surface: #151922;
-    --surface-2: #1c212c;
-    --surface-3: #262c38;
-    --border: #222834;
-    --text: #f2f4f8;
-    --text-secondary: #8f97a6;
-    --brand: #5ea2ff;
-    --brand-ink: #04142e;
-    --brand-soft: #142847;
-    --sky: linear-gradient(172deg, #062f78 0%, #0c4fb8 55%, #2a6ed4 100%);
-    --sky-solid: #08398c;
+    --bg: #0e100e;
+    --surface: #1a1c1a;
+    --surface-2: #252825;
+    --surface-3: #2e312e;
+    --border: #2b2e2b;
+    --text: #f4f5f2;
+    --text-secondary: #a9ada4;
+    --brand: #2dd4bf;
+    --brand-ink: #04211e;
+    --brand-soft: #12302c;
+    --sky: linear-gradient(172deg, #04302c 0%, #0a4a44 50%, #10685f 100%);
+    --sky-solid: #0a4540;
+    --sky-shade: 0 0 0;
+    --sky-ink: #0a4540;
     --dock: #000000;
     --danger: #ff8a80;
     --danger-ink: #2a0705;
     --success: #6fd394;
     --warn: #fbbc04;
-    --series-1: #5ea2ff;
-    --series-2: #f08a4b;
-    --grid: #1f2430;
-    --axis: #3a4250;
+    --series-1: #3987e5;
+    --series-2: #d95926;
+    --grid: #262926;
+    --axis: #484c47;
     --threshold: #ff8a80;
     --lvl-0: #34b563;
     --lvl-1: #e8bf1a;
@@ -86,33 +90,35 @@
     --lvl-3: #e5483b;
     --lvl-4: #a060c0;
     --lvl-5: #a3203f;
-    --lvl-none: #4b5260;
+    --lvl-none: #4d504b;
     --shadow-lg: 0 16px 40px rgb(0 0 0 / 0.55);
   }
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #0a0c10;
-  --surface: #151922;
-  --surface-2: #1c212c;
-  --surface-3: #262c38;
-  --border: #222834;
-  --text: #f2f4f8;
-  --text-secondary: #8f97a6;
-  --brand: #5ea2ff;
-  --brand-ink: #04142e;
-  --brand-soft: #142847;
-  --sky: linear-gradient(172deg, #062f78 0%, #0c4fb8 55%, #2a6ed4 100%);
-  --sky-solid: #08398c;
+  --bg: #0e100e;
+  --surface: #1a1c1a;
+  --surface-2: #252825;
+  --surface-3: #2e312e;
+  --border: #2b2e2b;
+  --text: #f4f5f2;
+  --text-secondary: #a9ada4;
+  --brand: #2dd4bf;
+  --brand-ink: #04211e;
+  --brand-soft: #12302c;
+  --sky: linear-gradient(172deg, #04302c 0%, #0a4a44 50%, #10685f 100%);
+  --sky-solid: #0a4540;
+  --sky-shade: 0 0 0;
+  --sky-ink: #0a4540;
   --dock: #000000;
   --danger: #ff8a80;
   --danger-ink: #2a0705;
   --success: #6fd394;
   --warn: #fbbc04;
-  --series-1: #5ea2ff;
-  --series-2: #f08a4b;
-  --grid: #1f2430;
-  --axis: #3a4250;
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  --grid: #262926;
+  --axis: #484c47;
   --threshold: #ff8a80;
   --lvl-0: #34b563;
   --lvl-1: #e8bf1a;
@@ -120,7 +126,7 @@
   --lvl-3: #e5483b;
   --lvl-4: #a060c0;
   --lvl-5: #a3203f;
-  --lvl-none: #4b5260;
+  --lvl-none: #4d504b;
   --shadow-lg: 0 16px 40px rgb(0 0 0 / 0.55);
 }
 
@@ -190,10 +196,10 @@ pre { background: var(--surface); padding: 12px; border-radius: 12px; overflow-x
 .navbar-detail { margin-bottom: -8px; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
 .detail-sub { text-align: center; font-size: 0.88rem; color: var(--text-secondary); margin-top: -6px; }
 
-/* Tab pages: the bar floats over the blue header, then turns solid blue once the title scrolls away */
+/* Tab pages: the bar floats over the teal header, then turns solid teal once the title scrolls away */
 .navbar-hero { margin-bottom: calc(-1 * var(--nav-h) - 14px); color: #fff; }
 .navbar-hero .navbar-title { opacity: 0; transform: translateY(4px); transition: opacity 0.2s ease, transform 0.2s ease; }
-.navbar-hero.navbar-compact { background: var(--sky-solid); box-shadow: 0 6px 20px rgb(4 30 80 / 0.25); }
+.navbar-hero.navbar-compact { background: var(--sky-solid); box-shadow: 0 6px 20px rgb(var(--sky-shade) / 0.25); }
 .navbar-hero.navbar-compact .navbar-title { opacity: 1; transform: none; }
 .navbar-hero .nav-btn, .navbar-hero .icon-btn, .navbar-hero .pill {
   background: rgb(255 255 255 / 0.18); color: #fff; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.32);
@@ -201,7 +207,7 @@ pre { background: var(--surface); padding: 12px; border-radius: 12px; overflow-x
 .brand-mark { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 1.02rem; letter-spacing: -0.01em; color: #fff; padding-left: 4px; }
 .brand-mark svg { width: 28px; height: 28px; flex: none; }
 
-/* The blue sky header with the white sheet's rounded edge at its bottom */
+/* The teal sky header with the white sheet's rounded edge at its bottom */
 .hero {
   position: relative; overflow: hidden; isolation: isolate;
   margin: 0 -16px -6px; padding: calc(var(--nav-h) + 8px) 22px 54px;
@@ -220,13 +226,13 @@ pre { background: var(--surface); padding: 12px; border-radius: 12px; overflow-x
   position: relative; width: min(250px, 68vw); aspect-ratio: 1; border-radius: 50%;
   display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: #fff;
   background: radial-gradient(circle at 50% 36%, rgb(255 255 255 / 0.32) 0%, rgb(255 255 255 / 0.12) 55%, rgb(255 255 255 / 0.05) 72%);
-  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.45), inset 0 0 42px rgb(255 255 255 / 0.22), 0 22px 50px rgb(5 35 100 / 0.28);
+  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.45), inset 0 0 42px rgb(255 255 255 / 0.22), 0 22px 50px rgb(var(--sky-shade) / 0.28);
   backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
   animation: ring-breathe 7s ease-in-out infinite;
 }
 .glass-ring:active { transform: scale(0.98); }
 @keyframes ring-breathe {
-  50% { box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.55), inset 0 0 56px rgb(255 255 255 / 0.3), 0 26px 60px rgb(5 35 100 / 0.32); }
+  50% { box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.55), inset 0 0 56px rgb(255 255 255 / 0.3), 0 26px 60px rgb(var(--sky-shade) / 0.32); }
 }
 .glass-ring-svg { position: absolute; inset: -4%; width: 108%; height: 108%; overflow: visible; }
 .glass-ring-track { fill: none; stroke: rgb(255 255 255 / 0.28); stroke-width: 1.6; stroke-linecap: round; }
@@ -257,13 +263,13 @@ pre { background: var(--surface); padding: 12px; border-radius: 12px; overflow-x
 .pick.on { background: #fff; color: var(--sky-solid); }
 .pick i { position: absolute; bottom: -2px; left: 50%; width: 9px; height: 9px; margin-left: -4.5px; border-radius: 50%; background: var(--lvl-bg); box-shadow: 0 0 0 2px #fff; }
 
-/* Pages drawn on the blue sky (Admin login, first start): the whole page is the header */
-:root[data-page='blue'] body { background: var(--sky-solid) var(--sky) fixed; }
-:root[data-page='blue'] .content { color: #fff; }
-:root[data-page='blue'] .navbar-detail { background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; color: #fff; }
-:root[data-page='blue'] .nav-btn { background: rgb(255 255 255 / 0.18); color: #fff; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.32); }
-:root[data-page='blue'] .detail-sub, :root[data-page='blue'] .muted { color: rgb(255 255 255 / 0.82); }
-:root[data-page='blue'] .edge-fade { display: none; }
+/* Pages drawn on the teal sky (Admin login, first start): the whole page is the header */
+:root[data-page='sky'] body { background: var(--sky-solid) var(--sky) fixed; }
+:root[data-page='sky'] .content { color: #fff; }
+:root[data-page='sky'] .navbar-detail { background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; color: #fff; }
+:root[data-page='sky'] .nav-btn { background: rgb(255 255 255 / 0.18); color: #fff; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.32); }
+:root[data-page='sky'] .detail-sub, :root[data-page='sky'] .muted { color: rgb(255 255 255 / 0.82); }
+:root[data-page='sky'] .edge-fade { display: none; }
 
 /*
  * Dock: a black pill with the tab icons; the selected one sits on a white disc that slides
@@ -308,7 +314,7 @@ pre { background: var(--surface); padding: 12px; border-radius: 12px; overflow-x
 }
 .pill .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: 0.6; }
 .pill-live .dot { background: #5ee38f; opacity: 1; box-shadow: 0 0 0 3px rgb(94 227 143 / 0.25); animation: pulse 2s infinite; }
-.pill-updating .dot { background: #9cc8ff; opacity: 1; }
+.pill-updating .dot { background: #99f6e4; opacity: 1; }
 .pill-offline .dot { background: var(--warn); opacity: 1; }
 @keyframes pulse { 50% { opacity: 0.45; } }
 @media (prefers-reduced-transparency: reduce) {
@@ -419,7 +425,7 @@ pre { background: var(--surface); padding: 12px; border-radius: 12px; overflow-x
 }
 .orb::before {
   content: ''; position: absolute; inset: -8%; border-radius: 50%; z-index: -1;
-  background: radial-gradient(circle, var(--lvl-bg) 0%, var(--lvl-bg) 30%, color-mix(in srgb, var(--lvl-bg) 55%, #5b6cff) 52%, color-mix(in srgb, var(--lvl-bg) 25%, transparent) 64%, transparent 72%);
+  background: radial-gradient(circle, var(--lvl-bg) 0%, var(--lvl-bg) 30%, color-mix(in srgb, var(--lvl-bg) 60%, #2dd4bf) 52%, color-mix(in srgb, var(--lvl-bg) 25%, transparent) 64%, transparent 72%);
   filter: blur(12px); animation: orb-breathe 6s ease-in-out infinite;
 }
 @keyframes orb-breathe { 50% { transform: scale(1.06); opacity: 0.92; } }
@@ -529,15 +535,15 @@ pre { background: var(--surface); padding: 12px; border-radius: 12px; overflow-x
 .theme-preview { width: 100%; aspect-ratio: 0.85; border-radius: 16px; padding: 0 0 8px; overflow: hidden; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 0 0 1px var(--border); transition: box-shadow 0.15s ease; }
 .theme-preview span { height: 9px; border-radius: 5px; margin: 0 8px; }
 .theme-preview span:first-child { height: 34px; border-radius: 0 0 12px 12px; margin: 0; }
-.theme-light .theme-preview { background: #ffffff; }
-.theme-light .theme-preview span { background: #eceef2; }
-.theme-light .theme-preview span:first-child { background: linear-gradient(172deg, #0a62e0, #74b3f6); }
-.theme-dark .theme-preview { background: #0a0c10; }
-.theme-dark .theme-preview span { background: #1c212c; }
-.theme-dark .theme-preview span:first-child { background: linear-gradient(172deg, #062f78, #2a6ed4); }
-.theme-system .theme-preview { background: linear-gradient(90deg, #ffffff 50%, #0a0c10 50%); }
-.theme-system .theme-preview span { background: rgb(140 145 155 / 0.35); }
-.theme-system .theme-preview span:first-child { background: linear-gradient(172deg, #0a62e0, #74b3f6); }
+.theme-light .theme-preview { background: #f2f3ef; }
+.theme-light .theme-preview span { background: #ffffff; }
+.theme-light .theme-preview span:first-child { background: linear-gradient(172deg, #0b5f58, #5cd0bf); }
+.theme-dark .theme-preview { background: #0e100e; }
+.theme-dark .theme-preview span { background: #252825; }
+.theme-dark .theme-preview span:first-child { background: linear-gradient(172deg, #04302c, #10685f); }
+.theme-system .theme-preview { background: linear-gradient(90deg, #f2f3ef 50%, #0e100e 50%); }
+.theme-system .theme-preview span { background: rgb(140 140 140 / 0.35); }
+.theme-system .theme-preview span:first-child { background: linear-gradient(172deg, #0b5f58, #5cd0bf); }
 .theme-label { display: inline-flex; align-items: center; gap: 5px; font-size: 0.85rem; font-weight: 600; color: var(--text-secondary); }
 .theme-option[aria-checked='true'] .theme-preview { box-shadow: 0 0 0 2.5px var(--brand); }
 .theme-option[aria-checked='true'] .theme-label { color: var(--brand); }
@@ -579,7 +585,7 @@ input[type='checkbox'], input[type='radio'] { padding: 0; border: 0; background:
 .badge-muted { background: var(--bg); color: var(--text-secondary); }
 .badge-brand { background: var(--brand-soft); color: var(--brand); }
 
-/* ---------- Full-screen blue chooser (e.g. which CSV to download) ---------- */
+/* ---------- Full-screen teal chooser (e.g. which CSV to download) ---------- */
 .chooser {
   position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0;
   padding: calc(48px + env(safe-area-inset-top)) 24px calc(36px + env(safe-area-inset-bottom));
@@ -602,12 +608,12 @@ input[type='checkbox'], input[type='radio'] { padding: 0; border: 0; background:
 .chooser-cancel {
   width: 64px; height: 64px; border-radius: 50%; border: 0; background: #fff; color: #0e0f12;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: 0.66rem; font-weight: 600;
-  box-shadow: 0 10px 28px rgb(4 30 80 / 0.3);
+  box-shadow: 0 10px 28px rgb(var(--sky-shade) / 0.3);
 }
 
 /* ---------- Sheet (native dialog) ---------- */
 .sheet { border: 0; padding: 0; background: transparent; color: var(--text); width: 100%; max-width: 480px; margin: auto auto 0; max-height: 88dvh; }
-.sheet::backdrop { background: rgb(6 12 26 / 0.45); animation: fade 0.2s ease; }
+.sheet::backdrop { background: rgb(0 0 0 / 0.45); animation: fade 0.2s ease; }
 .sheet-body {
   background: var(--bg); border-radius: 30px 30px 0 0; padding: 10px 20px calc(24px + env(safe-area-inset-bottom));
   display: flex; flex-direction: column; gap: 12px; animation: sheet-up 0.28s cubic-bezier(0.2, 0.9, 0.3, 1); overflow-y: auto; max-height: 88dvh;
@@ -659,11 +665,11 @@ details > * + * { margin-top: 8px; }
 .mini-metrics dt { font-size: 0.7rem; color: var(--text-secondary); }
 .mini-metrics dd { margin: 0; font-weight: 600; }
 
-/* First start of the Android app: on the blue sky */
+/* First start of the Android app: on the teal sky */
 .auth-page { position: relative; isolation: isolate; min-height: 100dvh; max-width: 420px; margin: 0 auto; padding: 48px 16px; display: flex; flex-direction: column; gap: 28px; justify-content: center; color: #fff; }
 .auth-page .airflow { position: fixed; z-index: -1; }
 .auth-brand { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.auth-brand img { border-radius: 22px; box-shadow: 0 14px 34px rgb(4 30 80 / 0.35); }
+.auth-brand img { border-radius: 22px; box-shadow: 0 14px 34px rgb(var(--sky-shade) / 0.35); }
 .auth-brand h1 { font-size: 2.2rem; }
 .auth-page .card { background: var(--bg); color: var(--text); }
 .auth-page .card .muted { color: var(--text-secondary); }
@@ -710,25 +716,25 @@ details > * + * { margin-top: 8px; }
 .admin-link { text-align: center; font-size: 0.8rem; margin-top: 4px; }
 .admin-link a { color: var(--text-secondary); text-decoration: underline; text-underline-offset: 3px; }
 
-/* Admin login, drawn on the blue sky: a glass card, a dashed passcode field and a white button */
+/* Admin login, drawn on the teal sky: a glass card, a dashed passcode field and a white button */
 .admin-login { gap: 14px; }
-:root[data-page='blue'] .admin-login, :root[data-page='blue'] .lock-card {
+:root[data-page='sky'] .admin-login, :root[data-page='sky'] .lock-card {
   background: rgb(255 255 255 / 0.12); color: #fff; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.28);
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
 }
-:root[data-page='blue'] .admin-login label { color: rgb(255 255 255 / 0.88); }
-:root[data-page='blue'] .admin-login input {
+:root[data-page='sky'] .admin-login label { color: rgb(255 255 255 / 0.88); }
+:root[data-page='sky'] .admin-login input {
   background: rgb(255 255 255 / 0.1); color: #fff; border: 1.5px dashed rgb(255 255 255 / 0.7); border-radius: 999px; text-align: center;
 }
-:root[data-page='blue'] .admin-login input:focus { border-style: solid; border-color: #fff; background: rgb(255 255 255 / 0.16); }
-:root[data-page='blue'] .admin-login .error { color: #ffe0dc; }
-:root[data-page='blue'] .btn-primary { background: #fff; color: #0b4fb8; }
-:root[data-page='blue'] .connect-icon { background: rgb(255 255 255 / 0.18); color: #fff; }
-:root[data-page='blue'] .lock-icon { background: #fff; color: var(--danger); }
-:root[data-page='blue'] .lock-bar { background: rgb(255 255 255 / 0.25); }
-:root[data-page='blue'] .lock-bar i { background: #fff; }
-:root[data-page='blue'] .lock-card .btn { background: rgb(255 255 255 / 0.18); color: #fff; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.35); }
-:root[data-page='blue'] .auth-page .btn-primary { background: var(--brand); color: #fff; }
+:root[data-page='sky'] .admin-login input:focus { border-style: solid; border-color: #fff; background: rgb(255 255 255 / 0.16); }
+:root[data-page='sky'] .admin-login .error { color: #ffe0dc; }
+:root[data-page='sky'] .btn-primary { background: #fff; color: var(--sky-ink); }
+:root[data-page='sky'] .connect-icon { background: rgb(255 255 255 / 0.18); color: #fff; }
+:root[data-page='sky'] .lock-icon { background: #fff; color: var(--danger); }
+:root[data-page='sky'] .lock-bar { background: rgb(255 255 255 / 0.25); }
+:root[data-page='sky'] .lock-bar i { background: #fff; }
+:root[data-page='sky'] .lock-card .btn { background: rgb(255 255 255 / 0.18); color: #fff; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.35); }
+:root[data-page='sky'] .auth-page .btn-primary { background: var(--brand); color: #fff; }
 
 /* ---------- Settings: "About the readings" (editable by admins) ---------- */
 .about-text { margin: 0; padding: 4px 16px; }

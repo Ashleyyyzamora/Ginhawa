@@ -15,7 +15,7 @@ export function usePageTint(level) {
   }, [level]);
 }
 
-/** A page drawn on the blue sky instead of the white sheet (e.g. Admin login): <html data-page="blue">. */
+/** A page drawn on the sky colour instead of the sheet (e.g. Admin login): <html data-page="sky">. */
 export function usePageMode(mode) {
   useEffect(() => {
     const root = document.documentElement;

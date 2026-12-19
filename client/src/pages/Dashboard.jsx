@@ -62,7 +62,7 @@ function ringArc(aqi) {
 }
 
 /**
- * The glass ring in the blue header: one station's AQI (the worst live air first), with a picker
+ * The glass ring in the teal header: one station's AQI (the worst live air first), with a picker
  * to see the others. Swipe the ring or tap a station's circle; tap the ring to open the station.
  */
 function HomeRing({ stations, now }) {

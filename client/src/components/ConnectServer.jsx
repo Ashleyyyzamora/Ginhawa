@@ -38,7 +38,7 @@ export function ServerForm({ submitLabel = 'Connect', onCancel }) {
 
 /** First start of the Android app: ask where the Ginhawa server is. */
 export default function ConnectServer() {
-  usePageMode('blue');
+  usePageMode('sky');
   return (
     <main className="auth-page">
       <AirFlow />

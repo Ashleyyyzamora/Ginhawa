@@ -117,9 +117,9 @@ function SignInEnding() {
 }
 
 /**
- * Page header. Tab pages (no back button) get the blue sky header: a big white title over a blue
+ * Page header. Tab pages (no back button) get the teal sky header: a big white title over a teal
  * gradient with drifting air specks, and the page below it as a white sheet with rounded corners.
- * Anything passed as children (e.g. the home page's AQI ring) sits inside the blue header.
+ * Anything passed as children (e.g. the home page's AQI ring) sits inside the teal header.
  * When the title scrolls away a compact bar with the title stays pinned at the top.
  * Pages with a back button (a station, settings pages) get a plain bar with the title centred.
  */
@@ -169,15 +169,15 @@ export function PageHeader({ title, subtitle, back, action, brand = false, barTi
   );
 }
 
-/** The app's mark (wind lines) and name, white on the blue header. */
+/** The app's mark (wind lines) and name, white on the teal header. */
 function BrandMark() {
   return (
     <span className="brand-mark">
       <svg viewBox="0 0 512 512" aria-hidden="true">
         <rect width="512" height="512" rx="128" fill="#fff" />
-        <path d="M112 212c60 0 60-40 120-40s60 40 120 40 48-24 48-24" fill="none" stroke="#0a66e4" strokeWidth="40" strokeLinecap="round" />
-        <path d="M112 300c60 0 60-40 120-40s60 40 120 40 48-24 48-24" fill="none" stroke="#5aa6f5" strokeWidth="40" strokeLinecap="round" />
-        <path d="M112 388c60 0 60-40 120-40s60 40 120 40" fill="none" stroke="#0a66e4" strokeOpacity=".45" strokeWidth="40" strokeLinecap="round" />
+        <path d="M112 212c60 0 60-40 120-40s60 40 120 40 48-24 48-24" fill="none" stroke="#0f766e" strokeWidth="40" strokeLinecap="round" />
+        <path d="M112 300c60 0 60-40 120-40s60 40 120 40 48-24 48-24" fill="none" stroke="#2dd4bf" strokeWidth="40" strokeLinecap="round" />
+        <path d="M112 388c60 0 60-40 120-40s60 40 120 40" fill="none" stroke="#0f766e" strokeOpacity=".45" strokeWidth="40" strokeLinecap="round" />
       </svg>
       Ginhawa
     </span>

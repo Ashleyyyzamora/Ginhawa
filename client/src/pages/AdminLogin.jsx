@@ -35,7 +35,7 @@ export default function AdminLogin() {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const [pause, setPause] = useState(readPause);
-  usePageMode('blue');
+  usePageMode('sky');
 
   if (isAdmin) return <Navigate to="/" replace />;
 

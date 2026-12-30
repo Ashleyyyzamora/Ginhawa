@@ -29,10 +29,14 @@ export function StationHero({ reading, day, state, lastSeen, now, landmark }) {
           <Icon name="info" size={18} />
         </button>
       </div>
-      <div className="orb" role="img" aria-label={reading?.aqi == null ? 'No air quality reading' : `Air quality ${reading.aqi}, ${info.label}`}>
+      {/* The orb opens the same explanation as the (i) button. */}
+      <button
+        type="button" className="orb" onClick={() => setAbout(true)}
+        aria-label={`${reading?.aqi == null ? 'No air quality reading' : `Air quality ${reading.aqi}, ${info.label}`}. What does this number mean?`}
+      >
         <span className="orb-num">{reading?.aqi ?? '—'}</span>
-        <span className="orb-unit">Air quality</span>
-      </div>
+        <span className="orb-unit">Air quality <Icon name="info" size={13} /></span>
+      </button>
       <p className="orb-text">
         <b>{info.label}.</b>{' '}
         {level != null && /^Air quality is/.test(info.advice) ? `${HEALTH_TIPS[level][0].text}.` : info.advice}

@@ -298,6 +298,10 @@ p.near-note, .near-note p { margin: 0; display: flex; align-items: center; justi
   height: calc(100px + env(safe-area-inset-bottom));
   background: linear-gradient(to bottom, transparent, var(--bg) 80%);
 }
+/* In-app browsers (see useInAppViewport in Layout.jsx): placed from the top of the visible area, whose bottom the
+   script keeps in --vv-bottom; the dock is 58px tall. */
+.iab .tabbar { bottom: auto; top: calc(var(--vv-bottom, 100dvh) - 58px - 14px - env(safe-area-inset-bottom)); }
+.iab .edge-fade { bottom: auto; top: calc(var(--vv-bottom, 100dvh) - 100px - env(safe-area-inset-bottom)); }
 .tab-lens {
   position: absolute; top: 6px; bottom: 6px; left: 6px; border-radius: 999px; pointer-events: none;
   width: calc((100% - 12px - (var(--tabs) - 1) * 4px) / var(--tabs));
@@ -435,7 +439,11 @@ p.near-note, .near-note p { margin: 0; display: flex; align-items: center; justi
 .orb {
   position: relative; isolation: isolate; width: 224px; aspect-ratio: 1; border-radius: 50%; margin: 4px 0 2px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--lvl-ink);
+  border: 0; padding: 0; background: none; font: inherit; cursor: pointer; transition: transform 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
 }
+.orb:active { transform: scale(0.96); }
+.orb:focus-visible { outline: 2px solid var(--brand); outline-offset: 6px; }
 .orb::before {
   content: ''; position: absolute; inset: -8%; border-radius: 50%; z-index: -1;
   background: radial-gradient(circle, var(--lvl-bg) 0%, var(--lvl-bg) 30%, color-mix(in srgb, var(--lvl-bg) 60%, #2dd4bf) 52%, color-mix(in srgb, var(--lvl-bg) 25%, transparent) 64%, transparent 72%);
@@ -443,7 +451,7 @@ p.near-note, .near-note p { margin: 0; display: flex; align-items: center; justi
 }
 @keyframes orb-breathe { 50% { transform: scale(1.06); opacity: 0.92; } }
 .orb-num { font-size: 4.4rem; font-weight: 600; letter-spacing: -0.045em; line-height: 1; font-variant-numeric: tabular-nums; }
-.orb-unit { font-size: 0.74rem; font-weight: 700; letter-spacing: 0.06em; opacity: 0.85; margin-top: 4px; }
+.orb-unit { display: inline-flex; align-items: center; gap: 4px; font-size: 0.74rem; font-weight: 700; letter-spacing: 0.06em; opacity: 0.85; margin-top: 4px; }
 .orb-text { font-family: var(--font-serif); font-size: 1.1rem; line-height: 1.45; max-width: 330px; }
 .orb-text b { font-weight: 650; }
 .orb-meta { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 12px; font-size: 0.84rem; color: var(--text-secondary); }
@@ -792,6 +800,7 @@ details > * + * { margin-top: 8px; }
   display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 18px; border-radius: 999px;
   background: var(--dock); color: #fff; box-shadow: 0 14px 34px rgb(0 0 0 / 0.3); animation: sheet-up 0.3s ease;
 }
+.iab .exp-banner { bottom: auto; top: calc(var(--vv-bottom, 100dvh) - 84px - 56px - env(safe-area-inset-bottom)); }
 .exp-text { flex: 1; min-width: 0; font-size: 0.9rem; line-height: 1.3; }
 .exp-text b { display: block; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
 .exp-text span { display: block; font-size: 0.8rem; color: rgb(255 255 255 / 0.7); }

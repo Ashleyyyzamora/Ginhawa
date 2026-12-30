@@ -11,6 +11,7 @@ import { useUi } from './ui.jsx';
 const PULL_TRIGGER = 64;
 
 export default function Layout() {
+  useInAppViewport();
   const { devices, refreshAll } = useLive();
   const location = useLocation();
   const openAlerts = devices?.reduce((n, d) => n + d.open_alerts, 0) ?? 0;
@@ -82,6 +83,40 @@ export default function Layout() {
 }
 
 /** 5 minutes before an admin sign-in ends: a banner with a countdown and "Stay logged in". */
+// The in-app browsers of Messenger, Facebook, Instagram and similar apps on iPhone can leave fixed elements at
+// an out-of-date screen bottom after their own toolbars move, so the dock floated in the middle of the page. In
+// those browsers only, the dock, its fade and the sign-in banner are placed from the visible area instead
+// (styles.css, .iab), measured here whenever the visible area changes.
+const IN_APP = /FBAN|FBAV|FB_IAB|FBIOS|Messenger|Instagram|Line\/|MicroMessenger|TikTok|musical_ly|Snapchat/i;
+
+function useInAppViewport() {
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv || !IN_APP.test(navigator.userAgent)) return undefined;
+    const root = document.documentElement;
+    root.classList.add('iab');
+    let frame = 0;
+    const update = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => root.style.setProperty('--vv-bottom', `${Math.round(vv.offsetTop + vv.height)}px`));
+    };
+    update();
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('orientationchange', update);
+    return () => {
+      cancelAnimationFrame(frame);
+      vv.removeEventListener('resize', update);
+      vv.removeEventListener('scroll', update);
+      window.removeEventListener('scroll', update);
+      window.removeEventListener('orientationchange', update);
+      root.classList.remove('iab');
+      root.style.removeProperty('--vv-bottom');
+    };
+  }, []);
+}
+
 function SignInEnding() {
   const { session, extend } = useAdmin();
   const { toast } = useUi();

@@ -146,12 +146,12 @@ export default function DeviceSettings() {
         <h2>Alert thresholds</h2>
         <p className="muted small">An alert opens when the latest reading goes above a threshold and closes when it drops back.</p>
         <label>
-          PM2.5 (µg/m³)
+          Fine dust, PM2.5 (µg/m³)
           <input inputMode="decimal" value={form.pm25_threshold} onChange={set('pm25_threshold')} />
         </label>
         <div className="form-row">
-          <label>VOC (0–10)<input inputMode="decimal" value={form.voc_threshold} onChange={set('voc_threshold')} /></label>
-          <label>NOx (0–10)<input inputMode="decimal" value={form.nox_threshold} onChange={set('nox_threshold')} /></label>
+          <label>Chemical fumes, VOC (0–10)<input inputMode="decimal" value={form.voc_threshold} onChange={set('voc_threshold')} /></label>
+          <label>Exhaust gases, NOx (0–10)<input inputMode="decimal" value={form.nox_threshold} onChange={set('nox_threshold')} /></label>
         </div>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn btn-primary" disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</button>

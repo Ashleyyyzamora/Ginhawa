@@ -37,41 +37,42 @@ export const pm25Level = (v) =>
 export const pm10Level = (v) =>
   v == null ? null : v < 55 ? 0 : v < 155 ? 1 : v < 255 ? 2 : v < 355 ? 3 : v < 425 ? 4 : 5;
 
-// `about` is the plain-language explanation shown when a reading is tapped.
+// `name` is what people read (most don't know the codes); `label` is the standard code, shown small beside it.
+// `chip` is a shorter name for tight rows. `about` is the plain-language explanation shown when a reading is tapped.
 export const METRICS = {
   pm25: {
-    label: 'PM2.5', unit: 'µg/m³', digits: 1, level: pm25Level, threshold: 'pm25_threshold',
-    about: 'Fine particles (dust, smoke, exhaust) about 30 times thinner than a hair. They are the main pollutant used for the AQI because they go deep into the lungs. In crowds they rise with vehicles, cooking and stirred-up dust.',
+    name: 'Fine dust', label: 'PM2.5', unit: 'µg/m³', digits: 1, level: pm25Level, threshold: 'pm25_threshold',
+    about: 'Tiny particles of dust, smoke and exhaust, about 30 times thinner than a hair (PM2.5). They go deep into the lungs, so they count most in the air quality number. In crowds they rise with vehicles, cooking and stirred-up dust.',
     scale: [[0, '0–25 Good'], [1, '25.1–35 Fair'], [2, '35.1–45 Sensitive groups'], [3, '45.1–55 Very unhealthy'], [4, '55.1–90 Acutely unhealthy'], [5, '90.1+ Emergency']],
   },
   pm10: {
-    label: 'PM10', unit: 'µg/m³', digits: 1, level: pm10Level,
+    name: 'Dust', label: 'PM10', unit: 'µg/m³', digits: 1, level: pm10Level,
     scale: [[0, '0–54 Good'], [1, '55–154 Fair'], [2, '155–254 Sensitive groups'], [3, '255–354 Very unhealthy'], [4, '355–424 Acutely unhealthy'], [5, '425+ Emergency']],
-    about: 'Coarser particles like road dust, pollen and construction dust. They mostly irritate the nose, throat and eyes.',
+    about: 'Bigger particles like road dust, pollen and construction dust (PM10). They mostly irritate the nose, throat and eyes.',
   },
   // VOC / NOx are shown on a 0–10 scale (see toShown below); their levels and scales use the sensor index.
   voc_index: {
-    label: 'VOC', unit: '/10', digits: 1, level: vocLevel, threshold: 'voc_threshold',
-    about: 'Volatile organic compounds: gases from fuel, paint, cleaning products, perfume and cooking. Shown from 0 to 10: 2.0 is the normal level the sensor learned for this spot; above 2 means more than usual.',
+    name: 'Chemical fumes', chip: 'Fumes', label: 'VOC', unit: '/10', digits: 1, level: vocLevel, threshold: 'voc_threshold',
+    about: 'Fumes from fuel, paint, cleaning products, perfume and cooking (VOC, volatile organic compounds). Shown from 0 to 10: 2.0 is the normal level the sensor learned for this spot; above 2 means more fumes than usual.',
     scale: [[0, '0–3.0 Normal'], [1, '3.1–5.0 Elevated'], [3, '5.1–8.0 High'], [4, '8.1–10 Very high']],
   },
   nox_index: {
-    label: 'NOx', unit: '/10', digits: 1, level: noxLevel, threshold: 'nox_threshold',
-    about: 'Nitrogen oxides, mainly from vehicle engines and burning. Shown from 0 to 10: 0 is the normal level for this spot; higher values usually mean traffic or idling vehicles nearby.',
+    name: 'Exhaust gases', chip: 'Exhaust', label: 'NOx', unit: '/10', digits: 1, level: noxLevel, threshold: 'nox_threshold',
+    about: 'Gases from vehicle engines and burning (NOx, nitrogen oxides). Shown from 0 to 10: 0 is the normal level for this spot; higher values usually mean traffic or idling vehicles nearby.',
     scale: [[0, '0–0.4 Normal'], [1, '0.5–3.0 Elevated'], [3, '3.1–6.0 High'], [4, '6.1–10 Very high']],
   },
   // Gases below come from the Open-Meteo forecast station (the SEN55 sensor does not measure them).
   no2: {
-    label: 'NO₂', unit: 'µg/m³', digits: 1,
-    about: 'Nitrogen dioxide, mostly from vehicle engines; the main part of NOx. Hourly value for the area. WHO guideline: 25 µg/m³ averaged over a day.',
+    name: 'Nitrogen dioxide', chip: 'NO₂', label: 'NO₂', unit: 'µg/m³', digits: 1,
+    about: 'A gas mostly from vehicle engines; the main part of exhaust gases (NOx). Hourly value for the area. WHO guideline: 25 µg/m³ averaged over a day.',
   },
   co: {
-    label: 'CO', unit: 'µg/m³', digits: 0,
-    about: 'Carbon monoxide, from traffic and burning (cooking fires, trash). Hourly value for the area. WHO guideline: 4,000 µg/m³ (4 mg/m³) averaged over a day.',
+    name: 'Carbon monoxide', chip: 'CO', label: 'CO', unit: 'µg/m³', digits: 0,
+    about: 'A gas from traffic and burning (cooking fires, trash). Hourly value for the area. WHO guideline: 4,000 µg/m³ (4 mg/m³) averaged over a day.',
   },
   o3: {
-    label: 'O₃', unit: 'µg/m³', digits: 1,
-    about: 'Ground-level ozone, formed when sunlight reacts with traffic pollution; usually highest in the afternoon. Hourly value for the area. WHO guideline: 100 µg/m³ averaged over 8 hours.',
+    name: 'Ozone', chip: 'O₃', label: 'O₃', unit: 'µg/m³', digits: 1,
+    about: 'Ozone near the ground, formed when sunlight reacts with traffic pollution; usually highest in the afternoon. Hourly value for the area. WHO guideline: 100 µg/m³ averaged over 8 hours.',
   },
   temperature: {
     label: 'Temperature', unit: '°C', digits: 1,
@@ -82,6 +83,19 @@ export const METRICS = {
     about: 'Relative humidity. Very humid air can make particle readings slightly higher and feels more stuffy.',
   },
 };
+
+/** Plain name of a reading ("Fine dust"); with `short`, the chip name for tight rows ("Fumes"). */
+export const metricName = (metric, short) => {
+  const m = METRICS[metric];
+  return (short && m?.chip) || m?.name || m?.label || metric;
+};
+/** The standard code shown small beside the plain name ("PM2.5"), or null when the name is the code. */
+export const metricCode = (metric) => {
+  const m = METRICS[metric];
+  return m?.name && m.label !== m.name ? m.label : null;
+};
+/** "Fine dust (PM2.5)": plain name with its code, for titles and alerts. */
+export const metricTitle = (metric) => (metricCode(metric) ? `${metricName(metric)} (${metricCode(metric)})` : metricName(metric));
 
 export const AQI_BANDS = [
   { level: 0, from: 0, to: 50 },

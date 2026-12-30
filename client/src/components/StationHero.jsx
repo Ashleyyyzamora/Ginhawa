@@ -3,7 +3,8 @@ import { Sheet } from './ui.jsx';
 import Icon from './Icon.jsx';
 import AqiTrend from './AqiTrend.jsx';
 import {
-  AQI_BANDS, HEALTH_TIPS, METRICS, aqiLevel, fmtClock, fmtMetric, fmtTime, levelInfo, mainPollutant, overallAqi, timeAgo,
+  AQI_BANDS, HEALTH_TIPS, METRICS, aqiLevel, fmtClock, fmtMetric, fmtTime, levelInfo, mainPollutant, metricCode, metricName,
+  overallAqi, timeAgo,
 } from '../format.js';
 
 /**
@@ -24,13 +25,13 @@ export function StationHero({ reading, day, state, lastSeen, now, landmark }) {
           <h2>Air right now</h2>
           <p className="muted small">{landmark || `${state.label} · updated ${timeAgo(lastSeen, now)}`}</p>
         </div>
-        <button className="icon-btn icon-btn-soft" onClick={() => setAbout(true)} aria-label="About the AQI">
+        <button className="icon-btn icon-btn-soft" onClick={() => setAbout(true)} aria-label="About the air quality number">
           <Icon name="info" size={18} />
         </button>
       </div>
-      <div className="orb" role="img" aria-label={reading?.aqi == null ? 'No AQI reading' : `AQI ${reading.aqi}, ${info.label}`}>
+      <div className="orb" role="img" aria-label={reading?.aqi == null ? 'No air quality reading' : `Air quality ${reading.aqi}, ${info.label}`}>
         <span className="orb-num">{reading?.aqi ?? '—'}</span>
-        <span className="orb-unit">AQI</span>
+        <span className="orb-unit">Air quality</span>
       </div>
       <p className="orb-text">
         <b>{info.label}.</b>{' '}
@@ -40,7 +41,7 @@ export function StationHero({ reading, day, state, lastSeen, now, landmark }) {
         {state.key !== 'offline' && <AqiTrend reading={reading} />}
         {main && (
           <span>
-            Main pollutant <b>{METRICS[main].label}</b> {fmtMetric(main, reading[main])} {METRICS[main].unit}
+            Main pollutant <b>{metricName(main)}</b> {fmtMetric(main, reading[main])} {METRICS[main].unit}
           </span>
         )}
       </div>
@@ -49,7 +50,7 @@ export function StationHero({ reading, day, state, lastSeen, now, landmark }) {
         <div className={`orb-day lvl-${dayLevel ?? 'none'}`}>
           <span className="swatch" aria-hidden="true" />
           <span>
-            24-hour AQI <b>{day.aqi}</b> {levelInfo(dayLevel).label}
+            24-hour average <b>{day.aqi}</b> {levelInfo(dayLevel).label}
             {day.hours < 18 && <span className="muted"> · from {day.hours} of 24 hours</span>}
           </span>
         </div>
@@ -60,10 +61,11 @@ export function StationHero({ reading, day, state, lastSeen, now, landmark }) {
         <span><span className={`status-dot ${state.key}`} aria-hidden="true" /> {state.label} · {timeAgo(lastSeen, now)}</span>
       </div>
       {about && (
-        <Sheet title="About the AQI" onClose={() => setAbout(false)}>
+        <Sheet title="About the air quality number" onClose={() => setAbout(false)}>
           <p className="muted">
-            The Air Quality Index follows the Philippine DENR scale: it is worked out from PM2.5 and PM10, and the higher
-            of the two is shown. Each category has its own colour.
+            One number for how clean the air is: the higher it is, the worse the air. It is the Air Quality Index (AQI) on
+            the Philippine DENR scale, worked out from fine dust (PM2.5) and dust (PM10); the higher of the two is shown.
+            Each category has its own colour.
           </p>
           <ul className="scale-list">
             {AQI_BANDS.map((b) => (
@@ -81,16 +83,16 @@ export function StationHero({ reading, day, state, lastSeen, now, landmark }) {
 
 const BAR_NAMES = ['Good', 'Fair', 'Sensitive', 'Very unhealthy', 'Acutely unhealthy', 'Emergency'];
 
-/** The six AQI categories as colour bars; the current one stands tall. */
+/** The six air quality (AQI) categories as colour bars; the current one stands tall. */
 export function AqiBars({ aqi }) {
   const level = aqiLevel(aqi);
   return (
     <section className="card">
       <div className="section-head">
-        <h2>AQI scale</h2>
+        <h2>Air quality scale</h2>
         <span className="muted small">{aqi == null ? 'No reading' : `Now ${aqi} · ${levelInfo(level).label}`}</span>
       </div>
-      <div className="aqi-bars" role="img" aria-label={aqi == null ? 'AQI scale, no reading' : `AQI ${aqi} is in ${levelInfo(level).label}`}>
+      <div className="aqi-bars" role="img" aria-label={aqi == null ? 'Air quality scale, no reading' : `Air quality ${aqi} is in ${levelInfo(level).label}`}>
         {AQI_BANDS.map((b, i) => (
           <div key={b.level} className={`aqi-bar lvl-${b.level} ${b.level === level ? 'on' : ''}`}>
             <i />
@@ -119,7 +121,8 @@ export function PollutantBreakdown({ reading }) {
           return (
             <div key={m} className={`lvl-${lv ?? 'none'}`}>
               <b><span className="swatch" aria-hidden="true" /> {word}</b>
-              <span>{METRICS[m].label.replace(' index', '')}</span>
+              <span>{metricName(m)}</span>
+              <small className="metric-code">{metricCode(m)}</small>
             </div>
           );
         })}
@@ -159,7 +162,7 @@ export function HourlyStrip({ points }) {
     <section className="card">
       <div className="section-head">
         <h2>Last 12 hours</h2>
-        <span className="muted small">Hourly AQI (PM2.5 and PM10)</span>
+        <span className="muted small">Air quality each hour</span>
       </div>
       <ol className="hourly" ref={ref}>
         {points.map((p, i) => {

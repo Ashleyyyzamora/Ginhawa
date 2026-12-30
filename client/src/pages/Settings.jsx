@@ -13,9 +13,9 @@ import { securityStatus } from './Security.jsx';
 
 // Shown until the team writes its own text. **word** is shown in bold; a new line starts a new paragraph.
 const DEFAULT_ABOUT = [
-  "**AQI** follows the Philippine DENR Air Quality Index (Good, Fair, Unhealthy for Sensitive Groups, Very Unhealthy, Acutely Unhealthy, Emergency). It is computed from PM2.5 (DAO 2020-14 breakpoints) and PM10, and the higher of the two is shown, as in the city's air quality bulletin. A station's colour and category follow its AQI. The large number is the latest reading; the 24-hour AQI under it uses the average of the last 24 hours, like the city's daily bulletin.",
-  '**VOC** and **NOx** are shown from 0 to 10, the numbering CLENRO uses (the sensor index divided by 50): 2.0 (VOC) and 0 (NOx) are the normal level for that spot; higher means more gas than usual, and they have their own status and alerts. They are not part of the AQI.',
-  "**NO₂**, **CO** and **O₃** are in µg/m³, with the WHO guideline in each reading's info.",
+  "The **air quality number** is one number for how clean the air is: the higher it is, the worse the air. It is the Philippine DENR Air Quality Index (AQI), with six categories: Good, Fair, Unhealthy for Sensitive Groups, Very Unhealthy, Acutely Unhealthy and Emergency. It is worked out from **fine dust** (PM2.5, DAO 2020-14 breakpoints) and **dust** (PM10), and the higher of the two is shown, as in the city's air quality bulletin. A station's colour and category follow this number. The large number is the latest reading; the 24-hour average under it uses the last 24 hours, like the city's daily bulletin.",
+  '**Chemical fumes** (VOC: fuel, paint, cleaning products, perfume, cooking) and **exhaust gases** (NOx: vehicle engines and burning) are shown from 0 to 10, the numbering CLENRO uses (the sensor index divided by 50). 2.0 for fumes and 0 for exhaust are the normal level for that spot; higher means more than usual, and they have their own status and alerts. They are not part of the air quality number.',
+  "**Nitrogen dioxide** (NO₂), **carbon monoxide** (CO) and **ozone** (O₃) are in µg/m³, with the WHO guideline in each reading's info.",
 ].join('\n');
 const ABOUT_MAX = 2000;
 

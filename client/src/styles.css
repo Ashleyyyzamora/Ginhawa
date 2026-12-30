@@ -443,7 +443,7 @@ p.near-note, .near-note p { margin: 0; display: flex; align-items: center; justi
 }
 @keyframes orb-breathe { 50% { transform: scale(1.06); opacity: 0.92; } }
 .orb-num { font-size: 4.4rem; font-weight: 600; letter-spacing: -0.045em; line-height: 1; font-variant-numeric: tabular-nums; }
-.orb-unit { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.16em; opacity: 0.85; margin-top: 4px; }
+.orb-unit { font-size: 0.74rem; font-weight: 700; letter-spacing: 0.06em; opacity: 0.85; margin-top: 4px; }
 .orb-text { font-family: var(--font-serif); font-size: 1.1rem; line-height: 1.45; max-width: 330px; }
 .orb-text b { font-weight: 650; }
 .orb-meta { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 12px; font-size: 0.84rem; color: var(--text-secondary); }
@@ -494,6 +494,9 @@ p.near-note, .near-note p { margin: 0; display: flex; align-items: center; justi
 }
 .tile:active { transform: scale(0.97); }
 .tile-label { font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+/* The standard code (PM2.5, VOC…) shown small beside a reading's plain name. */
+.metric-code { margin-left: 5px; font-size: 0.78em; font-weight: 600; letter-spacing: 0.02em; color: var(--text-secondary); opacity: 0.7; }
+.breakdown .metric-code { margin: 0; font-size: 0.62rem; }
 .tile-info { opacity: 0.5; flex: none; }
 .tile-value { font-size: 1.9rem; font-weight: 600; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; line-height: 1.1; margin-top: 2px; }
 .tile-emphasis .tile-value { font-size: 2.1rem; }

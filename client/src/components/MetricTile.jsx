@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { GAUGE_MAX, METRICS, fmtMetric, levelInfo } from '../format.js';
+import { GAUGE_MAX, METRICS, fmtMetric, levelInfo, metricCode, metricName, metricTitle } from '../format.js';
 import { Sheet } from './ui.jsx';
 import Icon from './Icon.jsx';
 
@@ -11,9 +11,12 @@ export default function MetricTile({ metric, value, emphasis }) {
   const pos = value == null ? null : Math.min(1, Math.max(0, value / GAUGE_MAX[metric]));
   return (
     <>
-      <button type="button" className={`tile ${emphasis ? 'tile-emphasis' : ''}`} onClick={() => setOpen(true)} aria-label={`${m.label}: ${fmtMetric(metric, value)} ${m.unit}. What does this mean?`}>
+      <button type="button" className={`tile ${emphasis ? 'tile-emphasis' : ''}`} onClick={() => setOpen(true)} aria-label={`${metricTitle(metric)}: ${fmtMetric(metric, value)} ${m.unit}. What does this mean?`}>
         <div className="tile-label">
-          {m.label}
+          <span>
+            {metricName(metric)}
+            {metricCode(metric) && <span className="metric-code">{metricCode(metric)}</span>}
+          </span>
           <Icon name="info" size={14} className="tile-info" />
         </div>
         <div className="tile-value">
@@ -29,7 +32,7 @@ export default function MetricTile({ metric, value, emphasis }) {
         </div>
       </button>
       {open && (
-        <Sheet title={m.label} onClose={() => setOpen(false)}>
+        <Sheet title={metricTitle(metric)} onClose={() => setOpen(false)}>
           <p className="sheet-value">
             {fmtMetric(metric, value)} <span className="muted">{m.unit}</span>
           </p>

@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { api, wsUrl } from './api.js';
 import { useUi } from './components/ui.jsx';
 import { useAdmin } from './auth.jsx';
-import { METRICS } from './format.js';
+import { metricName } from './format.js';
 
 // Holds all stations (devices) and keeps them fresh from the WebSocket stream.
 const LiveContext = createContext(null);
@@ -77,7 +77,7 @@ export function LiveProvider({ children }) {
       );
     } else if (msg.type === 'alert' || msg.type === 'alert_resolved') {
       if (msg.type === 'alert') {
-        toast(`${METRICS[msg.alert.metric].label} is high at ${msg.alert.device_name}`, { tone: 'danger', duration: 6000 });
+        toast(`High ${metricName(msg.alert.metric).toLowerCase()} at ${msg.alert.device_name}`, { tone: 'danger', duration: 6000 });
       }
       const delta = msg.type === 'alert' ? 1 : -1;
       setDevices((list) =>

@@ -9,7 +9,7 @@ import { usePageTint } from '../tint.js';
 import { coverage, distanceText, useUserLocation, withDistances } from '../nearby.js';
 import {
   AQI_BANDS, METRICS, aqiLevel, cardMetrics, dataTimeText, fmtClock, fmtMetric, indexStatus, isOnline, levelInfo,
-  shownLandmark, stationState, timeAgo,
+  metricName, metricTitle, shownLandmark, stationState, timeAgo,
 } from '../format.js';
 
 const SORTS = [
@@ -132,7 +132,7 @@ function HomeRing({ stations, now, nearestId, loc }) {
           touch.current = null;
         }}
       >
-        <Link to={`/devices/${d.id}`} className={`glass-ring lvl-${level ?? 'none'}`} aria-label={`${d.name}: ${aqi == null ? 'no live reading' : `AQI ${aqi}, ${levelInfo(level).label}`}. Open the station.`}>
+        <Link to={`/devices/${d.id}`} className={`glass-ring lvl-${level ?? 'none'}`} aria-label={`${d.name}: ${aqi == null ? 'no live reading' : `air quality ${aqi}, ${levelInfo(level).label}`}. Open the station.`}>
           <svg className="glass-ring-svg" viewBox="0 0 100 100" aria-hidden="true">
             <circle className="glass-ring-track" cx="50" cy="50" r={r} strokeDasharray={`${(SWEEP / 360) * c} ${c}`} transform={`rotate(${90 + (360 - SWEEP) / 2} 50 50)`} />
             {aqi != null && (
@@ -147,7 +147,7 @@ function HomeRing({ stations, now, nearestId, loc }) {
           <span className="glass-ring-label">{d.name}</span>
           <span className="glass-ring-num">{aqi ?? '—'}</span>
           <span className="glass-ring-sub">
-            {aqi == null ? (d.last_seen_at ? 'No live reading' : 'Waiting for data') : <><span className="swatch" aria-hidden="true" /> AQI · {levelInfo(level).short ?? levelInfo(level).label}</>}
+            {aqi == null ? (d.last_seen_at ? 'No live reading' : 'Waiting for data') : <><span className="swatch" aria-hidden="true" /> Air quality · {levelInfo(level).short ?? levelInfo(level).label}</>}
           </span>
           {stations.length > 1 && (
             <span className="glass-ring-dots" aria-hidden="true">
@@ -194,13 +194,13 @@ function Today({ devices, now, lastSyncAt, syncing, onRefresh }) {
   );
 }
 
-/** One gas or particle value on a station row; elevated VOC / NOx get their status word. */
+/** One gas or particle value on a station row, by its plain name; elevated fumes / exhaust get their status word. */
 function Gas({ metric, value }) {
   const m = METRICS[metric];
-  const name = m.label.replace(' index', '');
+  const name = metricName(metric, true);
   const status = metric === 'pm25' ? null : indexStatus(metric, value);
   return (
-    <span className={`gas ${status ? `lvl-${m.level(value)} gas-flag` : ''}`}>
+    <span className={`gas ${status ? `lvl-${m.level(value)} gas-flag` : ''}`} title={metricTitle(metric)}>
       {name} <b>{value == null ? 'N/A' : fmtMetric(metric, value)}</b>
       {status && <em> {status}</em>}
     </span>
@@ -241,16 +241,16 @@ function StationCard({ d, now }) {
               <b>{state.label}</b> · {timeText || `updated ${timeAgo(d.last_seen_at, now)}`}
             </div>
             <div className="station-card-level">
-              <span className="level-word"><span className="swatch" aria-hidden="true" /> {info.label}</span>
+              <span className="level-word"><span className="swatch" aria-hidden="true" /> Air quality: {info.label}</span>
               {state.key !== 'offline' && <AqiTrend reading={d.latest} />}
             </div>
           </>
         )}
       </div>
       {!fresh && (
-        <div className="station-card-aqi" aria-label={`AQI ${aqi ?? 'not available'}, ${info.label}`}>
+        // The number only: the row beside it says "Air quality: Good".
+        <div className="station-card-aqi" aria-label={`Air quality ${aqi ?? 'not available'}, ${info.label}`}>
           <b>{aqi ?? '—'}</b>
-          <span>AQI</span>
         </div>
       )}
     </Link>

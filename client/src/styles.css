@@ -263,6 +263,18 @@ pre { background: var(--surface); padding: 12px; border-radius: 12px; overflow-x
 .pick.on { background: #fff; color: var(--sky-solid); }
 .pick i { position: absolute; bottom: -2px; left: 50%; width: 9px; height: 9px; margin-left: -4.5px; border-radius: 50%; background: var(--lvl-bg); box-shadow: 0 0 0 2px #fff; }
 
+/* Under the ring: the distance to the station nearest to the person, or "Use my location" */
+.near-note { text-align: center; color: rgb(255 255 255 / 0.92); font-size: 0.82rem; margin: 6px auto 0; max-width: 300px; }
+p.near-note, .near-note p { margin: 0; display: flex; align-items: center; justify-content: center; gap: 5px; }
+.near-note p.near-sub { display: block; margin-top: 3px; font-size: 0.74rem; line-height: 1.35; color: rgb(255 255 255 / 0.78); }
+.near-note b { font-weight: 700; color: #fff; }
+.near-btn {
+  display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 999px; padding: 7px 14px;
+  background: rgb(255 255 255 / 0.18); color: #fff; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.35);
+  font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer;
+}
+.near-btn:active { transform: scale(0.96); }
+
 /* Pages drawn on the teal sky (Admin login, first start): the whole page is the header */
 :root[data-page='sky'] body { background: var(--sky-solid) var(--sky) fixed; }
 :root[data-page='sky'] .content { color: #fff; }
@@ -316,6 +328,7 @@ pre { background: var(--surface); padding: 12px; border-radius: 12px; overflow-x
 .pill-live .dot { background: #5ee38f; opacity: 1; box-shadow: 0 0 0 3px rgb(94 227 143 / 0.25); animation: pulse 2s infinite; }
 .pill-updating .dot { background: #99f6e4; opacity: 1; }
 .pill-offline .dot { background: var(--warn); opacity: 1; }
+.pill-quiet .dot { background: #cbd5d3; opacity: 1; }
 @keyframes pulse { 50% { opacity: 0.45; } }
 @media (prefers-reduced-transparency: reduce) {
   .navbar-detail { background: var(--bg); backdrop-filter: none; -webkit-backdrop-filter: none; }

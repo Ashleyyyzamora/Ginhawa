@@ -6,6 +6,7 @@ import { ConnectionPill, PageHeader, ThemeToggle } from '../components/Layout.js
 import AqiTrend from '../components/AqiTrend.jsx';
 import Icon from '../components/Icon.jsx';
 import { usePageTint } from '../tint.js';
+import { coverage, distanceText, useUserLocation, withDistances } from '../nearby.js';
 import {
   AQI_BANDS, METRICS, aqiLevel, cardMetrics, dataTimeText, fmtClock, fmtMetric, indexStatus, isOnline, levelInfo,
   shownLandmark, stationState, timeAgo,
@@ -16,13 +17,16 @@ const SORTS = [
   { key: 'name', label: 'A–Z' },
   { key: 'recent', label: 'Recent' },
 ];
+const NEAR_SORT = { key: 'near', label: 'Nearest' }; // shown once the phone's location is known
 const SORT_KEY = 'ginhawa.sort';
 
+// The sort the person chose last, or null: then the list starts with the nearest stations when the location is
+// known, and with the worst air otherwise.
 function readSort() {
   try {
-    return localStorage.getItem(SORT_KEY) ?? 'worst';
+    return localStorage.getItem(SORT_KEY);
   } catch {
-    return 'worst';
+    return null;
   }
 }
 
@@ -35,7 +39,44 @@ const sorters = {
   name: byName,
   // Newest data first; stations that never reported go to the bottom.
   recent: (a, b) => seenAt(b) - seenAt(a) || byName(a, b),
+  // Closest to the phone first; stations without a location go to the bottom.
+  near: (a, b) => (a.distance_km ?? Infinity) - (b.distance_km ?? Infinity) || byName(a, b),
 };
+
+const fromYou = (km) => distanceText(km).replace(' away', ' from you');
+
+/**
+ * Under the ring: how far the station in the ring is from the person, and what that distance means for its
+ * reading; or a button to use the phone's location when it is not known.
+ */
+function NearNote({ d, nearestId, loc }) {
+  if (loc.status === 'unsupported') return null;
+  if (loc.status === 'asking') {
+    return <p className="near-note"><Icon name="pin" size={14} /> Finding the station nearest to you…</p>;
+  }
+  if (loc.status === 'ok') {
+    if (d.distance_km == null) return d.forecast ? null : <p className="near-note"><Icon name="pin" size={14} /> This station has no location yet</p>;
+    if (d.id !== nearestId) return <p className="near-note"><Icon name="pin" size={14} /> {fromYou(d.distance_km)}</p>;
+    const c = coverage(d.distance_km);
+    return (
+      <div className={`near-note cov-${c.key}`}>
+        <p><Icon name="pin" size={14} /> <b>{c.title}</b> · {distanceText(d.distance_km)}</p>
+        <p className="near-sub">{c.note}</p>
+      </div>
+    );
+  }
+  const why = loc.status === 'denied'
+    ? loc.native
+      ? 'Location is off for GINHAWA. Allow it in your phone’s settings to see the station nearest to you.'
+      : 'Location is off for this site. Allow it to see the station nearest to you.'
+    : 'Couldn’t find your location. Showing the worst air first.';
+  return (
+    <div className="near-note">
+      <button type="button" className="near-btn" onClick={loc.locate}><Icon name="pin" size={14} /> Use my location</button>
+      <p className="near-sub">{why}</p>
+    </div>
+  );
+}
 
 const Chevron = () => <Icon name="back" size={16} className="chevron" />;
 
@@ -62,10 +103,11 @@ function ringArc(aqi) {
 }
 
 /**
- * The glass ring in the teal header: one station's AQI (the worst live air first), with a picker
- * to see the others. Swipe the ring or tap a station's circle; tap the ring to open the station.
+ * The glass ring in the teal header: one station's AQI (the station nearest to the person first, or the worst
+ * live air when the location is not known), with a picker to see the others. Swipe the ring or tap a station's
+ * circle; tap the ring to open the station.
  */
-function HomeRing({ stations, now }) {
+function HomeRing({ stations, now, nearestId, loc }) {
   const [picked, setPicked] = useState(null);
   const touch = useRef(null);
   if (!stations.length) return null;
@@ -114,6 +156,7 @@ function HomeRing({ stations, now }) {
           )}
         </Link>
       </div>
+      <NearNote d={d} nearestId={nearestId} loc={loc} />
       {stations.length > 1 && (
         <div className="station-picker" role="tablist" aria-label="Station in the ring">
           {stations.map((x) => {
@@ -183,7 +226,9 @@ function StationCard({ d, now }) {
             </span>
           )}
         </div>
-        {landmark && <div className="station-card-sub truncate">{landmark}</div>}
+        {(landmark || d.distance_km != null) && (
+          <div className="station-card-sub truncate">{[landmark, d.distance_km != null && distanceText(d.distance_km)].filter(Boolean).join(' · ')}</div>
+        )}
         {fresh ? (
           <span className="setup-hint"><Icon name="chip" size={15} /> Waiting for its first reading</span>
         ) : (
@@ -233,8 +278,9 @@ export default function Dashboard() {
   const { devices, error, syncing, lastSyncAt, refreshAll } = useLive();
   const now = useNow();
   const [query, setQuery] = useState('');
-  const [sort, setSort] = useState(readSort);
+  const [chosenSort, setSort] = useState(readSort);
   const searchRef = useRef(null);
+  const loc = useUserLocation();
 
   const changeSort = (key) => {
     setSort(key);
@@ -247,19 +293,29 @@ export default function Dashboard() {
     searchRef.current?.focus();
   };
 
+  // Each station with its distance from the phone (worked out here; the location never leaves the phone).
+  const { list: stations, nearest } = useMemo(
+    () => withDistances(devices, loc.here, (d) => isOnline(d, Date.now())),
+    [devices, loc.here],
+  );
+  const sorts = nearest ? [NEAR_SORT, ...SORTS] : SORTS;
+  const sort = sorts.some((s) => s.key === chosenSort) ? chosenSort : nearest ? 'near' : 'worst';
+
   const visible = useMemo(() => {
-    if (!devices) return null;
+    if (!stations) return null;
     const q = query.trim().toLowerCase();
     const match = (d) => !q || d.name.toLowerCase().includes(q) || (d.landmark ?? '').toLowerCase().includes(q);
-    return devices.filter(match).sort(sorters[sort] ?? sorters.worst);
-  }, [devices, query, sort]);
+    return stations.filter(match).sort(sorters[sort] ?? sorters.worst);
+  }, [stations, query, sort]);
 
-  // The ring starts on the worst live air; the picker lists the stations in that order.
-  const ringStations = useMemo(
-    () => (devices ? [...devices].sort((a, b) => (isOnline(b, now) ? b.latest?.aqi ?? -1 : -1) - (isOnline(a, now) ? a.latest?.aqi ?? -1 : -1) || byName(a, b)) : []),
+  // The ring starts on the station nearest to the person (like a weather app on "your location"), then the
+  // others by worst live air; without a location it starts on the worst live air.
+  const ringStations = useMemo(() => {
+    if (!stations) return [];
+    const worstFirst = [...stations].sort((a, b) => (isOnline(b, now) ? b.latest?.aqi ?? -1 : -1) - (isOnline(a, now) ? a.latest?.aqi ?? -1 : -1) || byName(a, b));
+    return nearest ? [nearest, ...worstFirst.filter((d) => d.id !== nearest.id)] : worstFirst;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [devices],
-  );
+  }, [stations, nearest]);
 
   // Background glow in the colour of the worst live air (the same AQI the summary card shows).
   const worstAqi = devices
@@ -281,7 +337,7 @@ export default function Dashboard() {
           </>
         }
       >
-        {devices?.length > 0 && <HomeRing stations={ringStations} now={now} />}
+        {devices?.length > 0 && <HomeRing stations={ringStations} now={now} nearestId={nearest?.id} loc={loc} />}
       </PageHeader>
 
       {devices != null && error && (
@@ -340,7 +396,7 @@ export default function Dashboard() {
               )}
             </label>
             <div className="chips" role="group" aria-label="Sort stations">
-              {SORTS.map((s) => (
+              {sorts.map((s) => (
                 <button key={s.key} className={`chip ${sort === s.key ? 'active' : ''}`} onClick={() => changeSort(s.key)} aria-pressed={sort === s.key}>
                   {s.label}
                 </button>

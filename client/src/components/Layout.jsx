@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigationType } from 'react-router-dom';
 import { useLive } from '../live.jsx';
 import Icon from './Icon.jsx';
+import { isOnline } from '../format.js';
 import { AirFlow } from './Backdrop.jsx';
 import { useTheme } from '../theme.js';
 import { WARN_BEFORE_MS, fmtLeft, useAdmin, useNow } from '../auth.jsx';
@@ -198,15 +199,24 @@ export function ThemeToggle() {
 // The header shows the app's connection, never a station's data age: "Live" only while the
 // live connection is confirmed (it answers the app's pings), "Updating…" while data is loading.
 const CONNECTION = {
-  live: ['Live', 'Connected. New readings appear as soon as stations send them.'],
+  live: ['Live', 'Connected, and at least one station is sending readings.'],
+  quiet: ['No live data', 'Connected to the server, but no station has sent a reading recently. The values shown are the last ones received.'],
+  empty: ['Connected', 'Connected to the server. No station has been set up yet.'],
   updating: ['Updating…', 'Loading the latest station data.'],
   connecting: ['Connecting…', 'Connecting to the server.'],
   offline: ['Offline', 'No connection to the server. Retrying automatically; the data shown may be old.'],
 };
 
+/**
+ * The badge in the header. "Live" only when the app is connected AND a station is actually sending data:
+ * being connected to the server alone is not live air quality. Forecast stations do not count.
+ */
 export function ConnectionPill() {
-  const { status, syncing } = useLive();
-  const state = status === 'live' ? (syncing ? 'updating' : 'live') : status;
+  const { status, syncing, devices } = useLive();
+  const now = useNow(5000);
+  const sensors = (devices ?? []).filter((d) => !d.forecast);
+  const connected = status === 'live' ? (sensors.length === 0 ? 'empty' : sensors.some((d) => isOnline(d, now)) ? 'live' : 'quiet') : null;
+  const state = connected ? (syncing ? 'updating' : connected) : status;
   const [text, title] = CONNECTION[state];
   return (
     <span className={`pill pill-${state}`} role="status" title={title}>

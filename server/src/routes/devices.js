@@ -11,6 +11,13 @@ import { nameFromGps } from '../geocode.js';
 
 const BUCKETS = { '1m': 60, '5m': 300, '15m': 900, '1h': 3600, '6h': 21600, '1d': 86400 };
 const MAX_POINTS = 500;
+// Longest time range one request may ask for, so a request cannot make the database scan years of data.
+const MAX_SPAN_DAYS = 400;
+// CSV downloads (public, like all viewing): every record for at most 31 days (the app asks for 30), hourly
+// averages for at most a year, and never more than EXPORT_MAX_ROWS rows.
+const EXPORT_RAW_DAYS = 31;
+const EXPORT_HOURLY_DAYS = 366;
+const EXPORT_MAX_ROWS = 20000;
 
 // Each device is a station: `name` is where it is placed (e.g. "Barangay Carmen"),
 // `landmark` is the exact spot (e.g. "near the public market entrance").
@@ -70,6 +77,7 @@ function resolveRange(q) {
   const fromDate = from ? new Date(from) : new Date(Date.now() - 24 * 3600 * 1000);
   if (fromDate >= toDate) throw new HttpError(400, '`from` must be before `to`');
   const spanSeconds = (toDate - fromDate) / 1000;
+  if (spanSeconds > MAX_SPAN_DAYS * 86400) throw new HttpError(400, `Choose at most ${MAX_SPAN_DAYS} days`);
   let seconds = null;
   if (bucket === 'auto') {
     seconds = Object.values(BUCKETS).find((s) => spanSeconds / s <= MAX_POINTS) ?? BUCKETS['1d'];
@@ -213,14 +221,19 @@ export default function devicesRouter(realtime) {
   router.get('/:id/export.csv', downloads, async (req, res) => {
     const device = await loadDevice(req);
     const { fromDate, toDate } = resolveRange({ ...req.query, bucket: 'raw' });
+    const hourly = req.query.bucket === '1h';
+    const maxDays = hourly ? EXPORT_HOURLY_DAYS : EXPORT_RAW_DAYS;
+    if (toDate - fromDate > maxDays * 86400e3 + 10 * 60e3) {
+      throw new HttpError(400, `Choose at most ${maxDays} days ${hourly ? 'of hourly averages' : 'of readings'}`);
+    }
     const safeName = device.name.replace(/[^a-z0-9-_]+/gi, '_');
-    if (req.query.bucket === '1h') {
+    if (hourly) {
       const { rows } = await query(
         `SELECT to_char(date_trunc('hour', recorded_at AT TIME ZONE $4), 'YYYY-MM-DD HH24:MI') AS hour_local,
                 count(*)::int AS records,
                 ${EXPORT_METRICS.map(hourlyColumn).join(', ')} FROM readings
-         WHERE device_id = $1 AND recorded_at >= $2 AND recorded_at < $3 GROUP BY 1 ORDER BY 1`,
-        [device.id, fromDate, toDate, config.timezone],
+         WHERE device_id = $1 AND recorded_at >= $2 AND recorded_at < $3 GROUP BY 1 ORDER BY 1 LIMIT $5`,
+        [device.id, fromDate, toDate, config.timezone, EXPORT_MAX_ROWS],
       );
       const header = [`hour_start (${config.timezone})`, 'records', ...EXPORT_METRICS.map((m) => ON_TEN[m] ?? m)].join(',');
       const lines = rows.map((r) =>
@@ -234,8 +247,8 @@ export default function devicesRouter(realtime) {
     const { rows } = await query(
       `SELECT recorded_at, to_char(recorded_at AT TIME ZONE $4, 'YYYY-MM-DD HH24:MI:SS') AS local_time,
               ${EXPORT_METRICS.map(exportColumn).join(', ')} FROM readings
-       WHERE device_id = $1 AND recorded_at >= $2 AND recorded_at < $3 ORDER BY recorded_at`,
-      [device.id, fromDate, toDate, config.timezone],
+       WHERE device_id = $1 AND recorded_at >= $2 AND recorded_at < $3 ORDER BY recorded_at LIMIT $5`,
+      [device.id, fromDate, toDate, config.timezone, EXPORT_MAX_ROWS],
     );
     const header = [`local_time (${config.timezone})`, ...EXPORT_METRICS.map((m) => ON_TEN[m] ?? m), 'recorded_at_utc'].join(',');
     const lines = rows.map((r) =>

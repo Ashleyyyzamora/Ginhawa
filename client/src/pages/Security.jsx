@@ -18,7 +18,7 @@ const EVENTS = {
   admin_login_failed: ['close', 'warn', 'Wrong passcode'],
   admin_login_paused: ['lock', 'bad', 'Login paused for 15 minutes'],
   admin_login_locked: ['lock', 'bad', 'Login tried while paused'],
-  admin_login_rate_limited: ['lock', 'bad', 'Too many sign-in attempts'],
+  admin_login_rate_limited: ['lock', 'bad', 'Many wrong passcodes from many networks (answers slowed)'],
   api_rate_limited: ['avoid', 'bad', 'Too many requests'],
   export_rate_limited: ['avoid', 'bad', 'Too many CSV downloads'],
   live_connection_refused: ['avoid', 'bad', 'Too many live connections'],

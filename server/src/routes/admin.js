@@ -8,8 +8,7 @@ import { limiter, securityEvent } from '../security.js';
 
 const router = Router();
 // Wrong passcodes: 5 per 15 minutes from one network (its address as the Cloudflare tunnel reports
-// it), and 30 per 15 minutes from everyone together, so guessing stays slow even from many addresses.
-// Correct sign-ins are not counted.
+// it); that network is then paused. Correct sign-ins are not counted.
 const perClient = limiter({
   event: 'admin_login_locked',
   message: 'Too many wrong passcodes. Try again in {minutes}.',
@@ -18,25 +17,35 @@ const perClient = limiter({
   failuresOnly: true,
   name: 'loginLimit',
 });
-const everyone = limiter({
-  event: 'admin_login_rate_limited',
-  message: 'Too many sign-in attempts. Try again in {minutes}.',
-  windowMs: 15 * 60 * 1000,
-  limit: 30,
-  failuresOnly: true,
-  shared: true,
-});
+// Wrong passcodes from everyone together. A shared lock would let outsiders on a few networks lock the
+// team out by using it up, so instead, past 30 in 15 minutes, every further wrong passcode is answered
+// only after a delay and the burst is logged for the Security page; the right passcode still signs in.
+const SHARED_WINDOW_MS = 15 * 60 * 1000;
+const SHARED_FAILURES = 30;
+const SHARED_DELAY_MS = Number(process.env.LOGIN_SHARED_DELAY_MS ?? 2000);
+const recentFailures = []; // times of wrong passcodes from all networks, oldest first
+function sharedFailure(now = Date.now()) {
+  recentFailures.push(now);
+  while (recentFailures.length && (recentFailures[0] < now - SHARED_WINDOW_MS || recentFailures.length > 5000)) {
+    recentFailures.shift();
+  }
+  return recentFailures.length > SHARED_FAILURES;
+}
 
 /**
  * POST /admin/login { passcode } -> { token }: the team's sign-in for managing stations.
  * A wrong passcode answers 401 with `tries_left` (from this network) and, when none are left,
  * `retry_after_s`: login is paused for that network until then.
  */
-router.post('/login', perClient, everyone, (req, res) => {
+router.post('/login', perClient, async (req, res) => {
   const { passcode } = z.object({ passcode: z.string().max(200) }).parse(req.body);
   if (!config.adminPasscode) throw new HttpError(503, 'Admin passcode is not set on the server (ADMIN_PASSCODE)');
   if (!secretMatches(passcode, config.adminPasscode)) {
     securityEvent(req, 'admin_login_failed');
+    if (sharedFailure()) {
+      securityEvent(req, 'admin_login_rate_limited', { window_min: 15 });
+      await new Promise((r) => setTimeout(r, SHARED_DELAY_MS));
+    }
     const info = req.loginLimit;
     const triesLeft = Math.max(0, info.limit - info.used);
     if (triesLeft > 0) return res.status(401).json({ error: 'Incorrect passcode', tries_left: triesLeft });

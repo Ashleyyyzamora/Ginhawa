@@ -9,6 +9,7 @@ const dbUrl = process.env.TEST_DATABASE_URL;
 // No user accounts: the team manages stations with a passcode; devices enroll with a team secret.
 process.env.ADMIN_PASSCODE = 'team-passcode';
 process.env.ENROLL_SECRET = 'team-enroll-secret';
+process.env.LOGIN_SHARED_DELAY_MS = '0'; // the delay after many wrong passcodes from all networks
 const SECRET = process.env.ENROLL_SECRET;
 const opts = { skip: dbUrl ? false : 'set TEST_DATABASE_URL to run API tests' };
 
@@ -590,4 +591,34 @@ test('security events are logged, without passcodes, secrets or keys', opts, asy
   for (const secret of ['wrong-guess-123', 'not-the-enroll-secret', 'gnh_fake_device_key_123', 'team-passcode', SECRET, body.apiKey, token]) {
     assert.ok(!all.includes(secret), 'no secret in the log');
   }
+});
+
+test('wrong passcodes from many networks never lock the team out; CSV downloads and time ranges are capped', opts, async (t) => {
+  t.mock.method(console, 'log', () => {});
+  t.mock.method(console, 'warn', () => {});
+  const login = (passcode, ip) =>
+    fetch(base + '/admin/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip },
+      body: JSON.stringify({ passcode }),
+    });
+  // Outsiders on seven networks use up their five tries each (35 wrong passcodes, past the shared 30) ...
+  for (let n = 0; n < 7; n++) {
+    for (let i = 0; i < 5; i++) assert.equal((await login(`guess-${i}`, `203.0.113.${10 + n}`)).status, 401);
+  }
+  // ... yet the team, on its own network, still signs in, and each outsider network stays paused.
+  assert.equal((await login('team-passcode', '203.0.113.99')).status, 200);
+  assert.equal((await login('team-passcode', '203.0.113.10')).status, 429);
+
+  // CSV: every record for at most 31 days (the app asks for 30), hourly averages for at most a year;
+  // any time range at most 400 days.
+  const id = (await api('/devices')).body.devices[0].id;
+  const ago = (days) => encodeURIComponent(new Date(Date.now() - days * 86400e3).toISOString());
+  assert.equal((await api(`/devices/${id}/export.csv?from=${ago(30)}`)).status, 200);
+  const tooLong = await api(`/devices/${id}/export.csv?from=${ago(40)}`);
+  assert.equal(tooLong.status, 400);
+  assert.match(tooLong.body.error, /at most 31 days/);
+  assert.equal((await api(`/devices/${id}/export.csv?bucket=1h&from=${ago(200)}`)).status, 200);
+  assert.equal((await api(`/devices/${id}/export.csv?bucket=1h&from=${ago(380)}`)).status, 400);
+  assert.equal((await api(`/devices/${id}/readings?from=${ago(500)}`)).status, 400);
 });

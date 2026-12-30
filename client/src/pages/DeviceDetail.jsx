@@ -183,7 +183,10 @@ export default function DeviceDetail() {
 
       <HourlyStrip points={hourly} />
 
-      <h2 className="section-label">Readings</h2>
+      <div className="section-label-row">
+        <h2 className="section-label">Readings</h2>
+        <span className="section-hint"><Icon name="info" size={14} /> Tap a reading to learn what it means</span>
+      </div>
       <section className="tile-grid" aria-label="Latest readings">
         {TILES.filter((m) => r?.[m] != null).map((m) => (
           <MetricTile key={m} metric={m} value={r[m]} emphasis={MAIN.includes(m)} />

@@ -17,7 +17,7 @@ export default function MetricTile({ metric, value, emphasis }) {
             {metricName(metric)}
             {metricCode(metric) && <span className="metric-code">{metricCode(metric)}</span>}
           </span>
-          <Icon name="info" size={14} className="tile-info" />
+          <Icon name="info" size={24} className="tile-info" />
         </div>
         <div className="tile-value">
           {fmtMetric(metric, value)}

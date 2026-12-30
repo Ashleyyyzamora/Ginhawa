@@ -488,16 +488,27 @@ p.near-note, .near-note p { margin: 0; display: flex; align-items: center; justi
 /* Reading tiles */
 .tile-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 .tile {
-  background: var(--surface); border: 0; border-radius: var(--radius); padding: 14px 14px 16px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 14px 16px;
   display: flex; flex-direction: column; gap: 4px; text-align: left; font: inherit; color: inherit; min-height: 128px;
-  transition: transform 0.12s ease;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 14px rgb(0 0 0 / 0.05); cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
 }
-.tile:active { transform: scale(0.97); }
+/* Tiles open an explanation, so they look and react like buttons: lift on hover, press in on tap. */
+@media (hover: hover) {
+  .tile:hover { border-color: color-mix(in srgb, var(--brand) 35%, var(--border)); box-shadow: 0 2px 4px rgb(0 0 0 / 0.05), 0 8px 22px rgb(0 0 0 / 0.08); transform: translateY(-1px); }
+}
+.tile:active { transform: scale(0.97); background: var(--surface-2); box-shadow: 0 1px 2px rgb(0 0 0 / 0.05); }
+.tile:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.section-label-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 4px 4px 0; margin-bottom: -4px; }
+.section-label-row .section-label { padding: 0; margin: 0; }
+.section-hint { display: inline-flex; align-items: center; gap: 4px; font-size: 0.78rem; font-weight: 500; color: var(--text-secondary); }
 .tile-label { font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); display: flex; align-items: center; justify-content: space-between; gap: 4px; }
 /* The standard code (PM2.5, VOC…) shown small beside a reading's plain name. */
 .metric-code { margin-left: 5px; font-size: 0.78em; font-weight: 600; letter-spacing: 0.02em; color: var(--text-secondary); opacity: 0.7; }
 .breakdown .metric-code { margin: 0; font-size: 0.62rem; }
-.tile-info { opacity: 0.5; flex: none; }
+/* The (i) on each tile is a clear button-like circle in the brand colour, the cue that the tile opens. */
+.tile-info { flex: none; width: 24px; height: 24px; padding: 5px; border-radius: 50%; background: var(--brand-soft); color: var(--brand); }
+.tile:hover .tile-info, .tile:active .tile-info { background: var(--brand); color: var(--brand-ink); }
 .tile-value { font-size: 1.9rem; font-weight: 600; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; line-height: 1.1; margin-top: 2px; }
 .tile-emphasis .tile-value { font-size: 2.1rem; }
 .tile-unit { font-size: 0.75rem; font-weight: 500; color: var(--text-secondary); margin-left: 4px; letter-spacing: 0; }

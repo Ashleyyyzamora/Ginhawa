@@ -22,7 +22,12 @@ const perClient = limiter({
   windowMs: 60 * 60 * 1000,
   limit: 10,
   failuresOnly: true,
+  // A registered station waiting for the team to allow it to rejoin (409) asks once a minute; that is not
+  // a refused secret, so it must not lock the station out before the team says yes.
+  succeeded: (req, res) => res.statusCode < 400 || res.statusCode === 409,
 });
+// How long the team's "Allow to rejoin" lasts (routes/devices.js).
+export const REJOIN_MINUTES = 30;
 
 const enrollSchema = z.object({
   // ESP32 hardware ID (e.g. the 48-bit eFuse MAC as hex).
@@ -38,7 +43,10 @@ export default function enrollRouter(realtime) {
   /**
    * POST /api/v1/enroll   Header: X-Enroll-Secret
    * A station switched on for the first time adds itself and receives its own device key.
-   * Enrolling again (e.g. after reflashing) keeps the station and its history and issues a new key.
+   * A station that is already registered (e.g. after its memory was erased) gets a new key, keeping the
+   * station and its history, only within REJOIN_MINUTES after the team allowed it in the station settings;
+   * otherwise it is answered 409 and the request is shown to the team. So someone who copied the enrollment
+   * secret from a station cannot take over another station by sending its hardware ID.
    */
   router.post('/', perClient, everyone, async (req, res) => {
     if (!config.enrollSecret) throw new HttpError(503, 'Enrollment is not set up on the server (ENROLL_SECRET)');
@@ -56,23 +64,32 @@ export default function enrollRouter(realtime) {
     }
 
     const apiKey = generateDeviceKey();
-    let { rows: existing } = await query('SELECT id FROM devices WHERE chip_id = $1', [chip]);
+    let { rows: existing } = await query('SELECT id, name, rejoin_until FROM devices WHERE chip_id = $1', [chip]);
     if (!existing[0] && body.name) {
       // A station added before self-enrollment existed (no hardware ID yet) with the same name and
       // landmark is taken over by this device, keeping its history instead of making a duplicate.
       ({ rows: existing } = await query(
-        `UPDATE devices SET chip_id = $1 WHERE id = (
-           SELECT id FROM devices WHERE chip_id IS NULL AND lower(name) = lower($2)
-             AND lower(coalesce(landmark, '')) = lower(coalesce($3, '')) LIMIT 1)
-         RETURNING id`,
-        [chip, body.name, body.landmark || null],
+        `SELECT id, name, rejoin_until FROM devices WHERE chip_id IS NULL AND lower(name) = lower($1)
+           AND lower(coalesce(landmark, '')) = lower(coalesce($2, '')) LIMIT 1`,
+        [body.name, body.landmark || null],
       ));
     }
     let id;
     let created = false;
     if (existing[0]) {
-      id = existing[0].id;
-      await query('UPDATE devices SET api_key_hash = $2 WHERE id = $1', [id, hashDeviceKey(apiKey)]);
+      const station = existing[0];
+      if (!(station.rejoin_until && new Date(station.rejoin_until) > new Date())) {
+        await query('UPDATE devices SET rejoin_requested_at = now() WHERE id = $1', [station.id]);
+        securityEvent(req, 'enroll_rejoin_refused', { chip, station: station.name });
+        throw new HttpError(409, 'This station is already registered. In the app, open its station settings and tap '
+          + '"Allow to rejoin"; the station then joins again by itself.');
+      }
+      id = station.id;
+      // One use: the permission ends as soon as the station has its new key.
+      await query(
+        'UPDATE devices SET api_key_hash = $2, chip_id = $3, rejoin_until = NULL, rejoin_requested_at = NULL WHERE id = $1',
+        [id, hashDeviceKey(apiKey), chip],
+      );
     } else {
       const landmark = body.landmark || null;
       const name = await uniqueName(body.name ?? `New station (${chip.slice(-4)})`, landmark);

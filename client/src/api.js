@@ -105,6 +105,7 @@ export const api = {
   device: (id) => request(`/devices/${id}`),
   updateDevice: (id, body) => request(`/devices/${id}`, { method: 'PATCH', body }),
   // block: the device may not add itself again (lost or stolen hardware).
+  allowRejoin: (id) => request(`/devices/${id}/allow-rejoin`, { method: 'POST' }),
   deleteDevice: (id, { block = false } = {}) => request(`/devices/${id}${block ? '?block=true' : ''}`, { method: 'DELETE' }),
   readings: (id, params) => request(`/devices/${id}/readings?${new URLSearchParams(params)}`),
   hourlyProfile: (id, days = 7) => request(`/devices/${id}/hourly-profile?days=${days}`),

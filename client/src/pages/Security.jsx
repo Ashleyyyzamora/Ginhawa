@@ -34,6 +34,8 @@ const EVENTS = {
   enroll_blocked: ['avoid', 'bad', 'Removed station tried to rejoin'],
   station_enrolled: ['plus', 'ok', 'Station joined'],
   station_rekeyed: ['refresh', 'info', 'Station joined again'],
+  enroll_rejoin_refused: ['avoid', 'bad', 'Registered station asked to join again (waiting for the team)'],
+  station_rejoin_allowed: ['refresh', 'info', 'Team allowed a station to join again'],
   station_updated: ['gear', 'info', 'Station settings changed'],
   station_removed: ['close', 'info', 'Station removed'],
 };
@@ -43,7 +45,7 @@ const FILTERS = [
   { key: 'blocked', label: 'Blocked' },
   { key: 'station', label: 'Stations' },
 ];
-const REFUSED_STATION = new Set(['device_key_rejected', 'device_key_missing', 'ingest_locked', 'readings_too_old', 'enroll_rejected', 'enroll_locked', 'enroll_blocked']);
+const REFUSED_STATION = new Set(['device_key_rejected', 'device_key_missing', 'ingest_locked', 'readings_too_old', 'enroll_rejected', 'enroll_locked', 'enroll_blocked', 'enroll_rejoin_refused']);
 
 const dayKey = (d) => new Date(d).toDateString();
 const isToday = (d) => dayKey(d) === new Date().toDateString();

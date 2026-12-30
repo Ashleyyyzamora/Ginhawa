@@ -209,7 +209,10 @@ test('stations add themselves; viewing is public; the team manages with a passco
   assert.equal(patched.body.device.name_from_gps, false);
   assert.equal(patched.body.device.pm25_threshold, 50);
 
-  // Enrolling again (e.g. after reflashing) keeps the station and issues a new key
+  // Enrolling again (e.g. after reflashing) needs the team's "Allow to rejoin"; then it keeps the station
+  // and issues a new key
+  assert.equal((await enroll('A1B2C3D4E5F6')).status, 409);
+  assert.equal((await api(`/devices/${device.id}/allow-rejoin`, { method: 'POST', token })).status, 200);
   const again = await enroll('A1B2C3D4E5F6');
   assert.equal(again.status, 200);
   assert.equal(again.body.device.id, device.id);
@@ -621,4 +624,32 @@ test('wrong passcodes from many networks never lock the team out; CSV downloads 
   assert.equal((await api(`/devices/${id}/export.csv?bucket=1h&from=${ago(200)}`)).status, 200);
   assert.equal((await api(`/devices/${id}/export.csv?bucket=1h&from=${ago(380)}`)).status, 400);
   assert.equal((await api(`/devices/${id}/readings?from=${ago(500)}`)).status, 400);
+});
+
+test('a registered station gets a new key only after the team allows it to rejoin', opts, async (t) => {
+  t.mock.method(console, 'log', () => {});
+  const token = await adminToken();
+  const first = await enroll('REJOIN0001', { name: 'Rejoin check' });
+  assert.equal(first.status, 201);
+  const id = first.body.device.id;
+  // Someone with the enroll secret sends this station's hardware ID: refused, and the real key keeps working.
+  for (let i = 0; i < 11; i++) assert.equal((await enroll('REJOIN0001')).status, 409);
+  assert.equal((await api('/ingest', { method: 'POST', deviceKey: first.body.apiKey, body: { pm25: 3 } })).status, 201);
+  // The team sees the request and only the team can allow it; the public never sees these fields.
+  assert.equal((await api(`/devices/${id}/allow-rejoin`, { method: 'POST' })).status, 401);
+  assert.ok((await api(`/devices/${id}`, { token })).body.device.rejoin_requested_at);
+  const pub = (await api(`/devices/${id}`)).body.device;
+  assert.ok(!('rejoin_until' in pub) && !('rejoin_requested_at' in pub) && !('chip_id' in pub));
+  const allowed = await api(`/devices/${id}/allow-rejoin`, { method: 'POST', token });
+  assert.equal(allowed.status, 200);
+  const minutes = (new Date(allowed.body.device.rejoin_until) - Date.now()) / 60000;
+  assert.ok(minutes > 29 && minutes <= 30);
+  // Within the 30 minutes it joins again, not locked out by its earlier asks, and keeps the station; once only.
+  const again = await enroll('REJOIN0001');
+  assert.equal(again.status, 200);
+  assert.equal(again.body.device.id, id);
+  assert.equal((await api('/ingest', { method: 'POST', deviceKey: first.body.apiKey, body: { pm25: 3 } })).status, 401);
+  assert.equal((await api('/ingest', { method: 'POST', deviceKey: again.body.apiKey, body: { pm25: 3 } })).status, 201);
+  assert.equal((await enroll('REJOIN0001')).status, 409);
+  assert.equal((await api(`/devices/${id}`, { method: 'DELETE', token })).status, 204);
 });

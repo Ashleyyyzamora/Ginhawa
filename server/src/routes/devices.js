@@ -8,6 +8,7 @@ import { HttpError, isUuid } from '../http.js';
 import { METRICS } from '../readings.js';
 import { DEVICE_SELECT, serializeDevice } from '../stations.js';
 import { nameFromGps } from '../geocode.js';
+import { REJOIN_MINUTES } from './enroll.js';
 
 const BUCKETS = { '1m': 60, '5m': 300, '15m': 900, '1h': 3600, '6h': 21600, '1d': 86400 };
 const MAX_POINTS = 500;
@@ -126,9 +127,20 @@ export default function devicesRouter(realtime) {
       nameFromGps({ ...device, name_from_gps: true, ...(turnedOn && { latitude: null, longitude: null }) }, fix, realtime);
     }
     // Admin-only fields stay out of the broadcast, which goes to everyone.
-    const { can_manage, chip_id, ...shared } = updated;
+    const { can_manage, chip_id, rejoin_until, rejoin_requested_at, ...shared } = updated;
     realtime.broadcast({ type: 'device_updated', device: shared });
     res.json({ device: updated });
+  });
+
+  /**
+   * POST /devices/:id/allow-rejoin (team): for the next REJOIN_MINUTES this registered station may join
+   * again and get a new key (after its memory was erased or its firmware reinstalled). Used once.
+   */
+  router.post('/:id/allow-rejoin', async (req, res) => {
+    const device = await loadManagedDevice(req);
+    await query('UPDATE devices SET rejoin_until = now() + make_interval(mins => $2) WHERE id = $1', [device.id, REJOIN_MINUTES]);
+    securityEvent(req, 'station_rejoin_allowed', { station: device.name, minutes: REJOIN_MINUTES });
+    res.json({ device: serializeDevice(await loadDevice(req), true) });
   });
 
   /** DELETE /devices/:id?block=true  — block=true also stops that device from joining again. */

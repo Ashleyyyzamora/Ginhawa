@@ -118,13 +118,23 @@ function makeGenerator(site) {
   };
 }
 
-// Enrolls like a real station: the first time it creates the station, later it gets a fresh key.
+// Enrolls like a real station: the first time it creates the station. A station that is already registered
+// gets a fresh key only after the team taps "Allow to rejoin" in its settings, so until then it asks again
+// every 30 seconds, as the real station does (once a minute).
 async function setupDevice(site) {
-  const { device, apiKey } = await api('/enroll', {
-    enrollSecret: ENROLL_SECRET,
-    body: { chip_id: site.chip, name: site.name, landmark: site.landmark },
-  });
-  return { device, apiKey, generate: makeGenerator(site) };
+  for (let warned = false; ; warned = true) {
+    try {
+      const { device, apiKey } = await api('/enroll', {
+        enrollSecret: ENROLL_SECRET,
+        body: { chip_id: site.chip, name: site.name, landmark: site.landmark },
+      });
+      return { device, apiKey, generate: makeGenerator(site) };
+    } catch (err) {
+      if (err.status !== 409) throw err;
+      if (!warned) console.log(`"${site.name}" is already registered: in the app, open its station settings and tap "Allow to rejoin". Waiting...`);
+      await new Promise((r) => setTimeout(r, 30000));
+    }
+  }
 }
 
 const randomChip = () =>

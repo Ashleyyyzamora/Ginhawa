@@ -67,6 +67,8 @@ const STORED = {
   enroll_blocked: ['station', 10],
   station_enrolled: ['station', 0],
   station_rekeyed: ['station', 0],
+  enroll_rejoin_refused: ['station', 10],
+  station_rejoin_allowed: ['station', 0],
   station_updated: ['station', 0],
   station_removed: ['station', 0],
 };
@@ -124,9 +126,10 @@ export const rateLimitHandler = (event, message) => (req, res, next, options) =>
 /**
  * A rate limit per client (its own address, as the Cloudflare tunnel reports it), or shared by
  * everyone with `shared: true`. `failuresOnly` counts only refused requests (status 400 and above),
- * so normal use never adds up. Limits can be scaled with RATE_LIMIT_FACTOR (e.g. for tests).
+ * so normal use never adds up; `succeeded(req, res)` can say which answers do not count as refused.
+ * Limits can be scaled with RATE_LIMIT_FACTOR (e.g. for tests).
  */
-export function limiter({ event, message, windowMs, limit, failuresOnly = false, shared = false, key, name = 'rateLimit' }) {
+export function limiter({ event, message, windowMs, limit, failuresOnly = false, succeeded, shared = false, key, name = 'rateLimit' }) {
   const factor = Number(process.env.RATE_LIMIT_FACTOR ?? 1);
   return rateLimit({
     requestPropertyName: name,
@@ -135,6 +138,7 @@ export function limiter({ event, message, windowMs, limit, failuresOnly = false,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
     skipSuccessfulRequests: failuresOnly,
+    ...(succeeded && { requestWasSuccessful: succeeded }),
     keyGenerator: key ?? (shared ? () => 'everyone' : (req) => ipKeyGenerator(clientIp(req))),
     handler: rateLimitHandler(event, message),
   });

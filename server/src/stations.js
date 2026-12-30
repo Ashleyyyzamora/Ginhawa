@@ -16,14 +16,14 @@ export const DEVICE_SELECT = `
     (SELECT count(*)::int FROM alerts a WHERE a.device_id = d.id AND a.resolved_at IS NULL) AS open_alerts
   FROM devices d`;
 
-/** Public shape of a station (never includes the key hash; the chip ID only for the team). */
+/** Public shape of a station (never includes the key hash; the chip ID and rejoin state only for the team). */
 export function serializeDevice(row, admin = false) {
-  const { api_key_hash, chip_id, latest, latest_pm, prev_pm, day_pm, open_alerts, ...device } = row;
+  const { api_key_hash, chip_id, rejoin_until, rejoin_requested_at, latest, latest_pm, prev_pm, day_pm, open_alerts, ...device } = row;
   const lastSeen = device.last_seen_at ? new Date(device.last_seen_at).getTime() : 0;
   const forecast = chip_id === REFERENCE_CHIP; // values come from a forecast model, not a sensor
   return {
     ...device,
-    ...(admin && { chip_id }),
+    ...(admin && { chip_id, rejoin_until, rejoin_requested_at }),
     forecast,
     // Data credits the licences require, shown small on the forecast station's page.
     ...(forecast && { data_credits: config.reference.openWeatherKey ? ['open-meteo', 'openweather'] : ['open-meteo'] }),

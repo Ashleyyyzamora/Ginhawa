@@ -6,9 +6,9 @@ export default function AqiTrend({ reading }) {
   const t = trendInfo(reading);
   if (!t) return null;
   return (
-    <span className={`trend trend-${t.dir}`} title="Change in AQI. A higher AQI means worse air.">
+    <span className={`trend trend-${t.dir}`} title="Change in the air quality number. Higher means worse air.">
       <Icon name={`trend-${t.dir}`} size={15} />
-      <span><span className="sr-only">AQI </span>{t.text}</span>
+      <span><span className="sr-only">Air quality </span>{t.text}</span>
     </span>
   );
 }

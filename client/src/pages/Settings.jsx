@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useAdmin } from '../auth.jsx';
+import { fmtLeft, useAdmin, useNow } from '../auth.jsx';
 import { useUi } from '../components/ui.jsx';
 import { ConnectionPill, PageHeader } from '../components/Layout.jsx';
 import Icon from '../components/Icon.jsx';
@@ -9,12 +9,13 @@ import { useTheme } from '../theme.js';
 import { ANDROID_APP_URL, useInstall } from '../install.js';
 import { api, canChangeServer, isNativeApp, serverLabel } from '../api.js';
 import { ServerForm } from '../components/ConnectServer.jsx';
+import { securityStatus } from './Security.jsx';
 
 // Shown until the team writes its own text. **word** is shown in bold; a new line starts a new paragraph.
 const DEFAULT_ABOUT = [
-  "**AQI** follows the Philippine DENR Air Quality Index (Good, Fair, Unhealthy for Sensitive Groups, Very Unhealthy, Acutely Unhealthy, Emergency). It is computed from PM2.5 (DAO 2020-14 breakpoints) and PM10, and the higher of the two is shown, as in the city's air quality bulletin. A station's colour and category follow its AQI.",
-  '**VOC** and **NOx** are shown from 0 to 10, the numbering CLENRO uses (the sensor index divided by 50): 2.0 (VOC) and 0 (NOx) are the normal level for that spot; higher means more gas than usual, and they have their own status and alerts. They are not part of the AQI.',
-  "**NO₂**, **CO** and **O₃** are in µg/m³, with the WHO guideline in each reading's info.",
+  "The **air quality number** is one number for how clean the air is: the higher it is, the worse the air. It is the Philippine DENR Air Quality Index (AQI), with six categories: Good, Fair, Unhealthy for Sensitive Groups, Very Unhealthy, Acutely Unhealthy and Emergency. It is worked out from **fine dust** (PM2.5, DAO 2020-14 breakpoints) and **dust** (PM10), and the higher of the two is shown, as in the city's air quality bulletin. A station's colour and category follow this number. The large number is the latest reading; the 24-hour average under it uses the last 24 hours, like the city's daily bulletin.",
+  '**Chemical fumes** (VOC: fuel, paint, cleaning products, perfume, cooking) and **exhaust gases** (NOx: vehicle engines and burning) are shown from 0 to 10, the numbering CLENRO uses (the sensor index divided by 50). 2.0 for fumes and 0 for exhaust are the normal level for that spot; higher means more than usual, and they have their own status and alerts. They are not part of the air quality number.',
+  "**Nitrogen dioxide** (NO₂), **carbon monoxide** (CO) and **ozone** (O₃) are in µg/m³, with the WHO guideline in each reading's info.",
 ].join('\n');
 const ABOUT_MAX = 2000;
 
@@ -118,23 +119,40 @@ const THEMES = [
 
 /** Admin status for the team; the login itself is a small link at the bottom of Settings. */
 function AdminSection() {
-  const { isAdmin, signOut } = useAdmin();
+  const { isAdmin, session, signOut } = useAdmin();
   const { toast } = useUi();
+  const now = useNow(30000);
+  const [security, setSecurity] = useState(null);
+  useEffect(() => {
+    if (isAdmin) api.adminSecurity().then(setSecurity).catch(() => {});
+  }, [isAdmin]);
   if (!isAdmin) return null;
+  const status = securityStatus(security);
   return (
     <section className="group">
       <h2 className="group-title">Admin</h2>
       <div className="group-body">
+        <Link className="row row-link" to="/security">
+          <span className="row-start">
+            <span className={`shield ${status?.tone ?? 'info'}`}><Icon name={status?.tone === 'bad' ? 'lock' : 'shield'} size={16} /></span>
+            Security
+          </span>
+          <span className="row-end muted">{status?.short ?? ''}<Icon name="chevron" size={16} /></span>
+        </Link>
         <div className="row">
           <span>Logged in as admin</span>
           <span className="badge badge-brand">Admin</span>
+        </div>
+        <div className="row">
+          <span>Sign-in ends</span>
+          <span className="muted">in {fmtLeft(session.expires - now)}</span>
         </div>
         <button className="row row-button row-danger" onClick={() => { signOut(); toast('Logged out'); }}>Log out</button>
       </div>
       <p className="group-footer">
         Open a station and tap ⚙ to rename it, set its location and alert thresholds, or remove it. To add a station,
         flash the Ginhawa firmware onto it and switch it on: it joins by itself. Then set its location in its settings
-        and it is named after the barangay there.
+        and it is named after the barangay there. Admin sign-ins end after 12 hours.
       </p>
     </section>
   );

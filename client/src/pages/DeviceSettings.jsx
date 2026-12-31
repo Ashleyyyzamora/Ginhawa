@@ -5,7 +5,7 @@ import { useLive } from '../live.jsx';
 import { PageHeader } from '../components/Layout.jsx';
 import { useUi } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
-import { fromShown, toShown } from '../format.js';
+import { fmtClock, fromShown, toShown } from '../format.js';
 
 const FIELDS = ['name', 'landmark', 'pm25_threshold', 'voc_threshold', 'nox_threshold'];
 const THRESHOLDS = ['pm25_threshold', 'voc_threshold', 'nox_threshold'];
@@ -146,21 +146,24 @@ export default function DeviceSettings() {
         <h2>Alert thresholds</h2>
         <p className="muted small">An alert opens when the latest reading goes above a threshold and closes when it drops back.</p>
         <label>
-          PM2.5 (µg/m³)
+          Fine dust, PM2.5 (µg/m³)
           <input inputMode="decimal" value={form.pm25_threshold} onChange={set('pm25_threshold')} />
         </label>
         <div className="form-row">
-          <label>VOC (0–10)<input inputMode="decimal" value={form.voc_threshold} onChange={set('voc_threshold')} /></label>
-          <label>NOx (0–10)<input inputMode="decimal" value={form.nox_threshold} onChange={set('nox_threshold')} /></label>
+          <label>Chemical fumes, VOC (0–10)<input inputMode="decimal" value={form.voc_threshold} onChange={set('voc_threshold')} /></label>
+          <label>Exhaust gases, NOx (0–10)<input inputMode="decimal" value={form.nox_threshold} onChange={set('nox_threshold')} /></label>
         </div>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn btn-primary" disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</button>
       </form>
 
-      {device.chip_id && (
+      {!device.forecast && (
         <section className="card form">
           <h2>Device</h2>
-          <p className="muted small">Hardware ID <code>{device.chip_id}</code>. It joined by itself on {new Date(device.created_at).toLocaleDateString()}.</p>
+          {device.chip_id && (
+            <p className="muted small">Hardware ID <code>{device.chip_id}</code>. It joined by itself on {new Date(device.created_at).toLocaleDateString()}.</p>
+          )}
+          <Rejoin device={device} onChanged={refresh} />
         </section>
       )}
 
@@ -172,3 +175,51 @@ export default function DeviceSettings() {
     </>
   );
 }
+
+/**
+ * "Allow to rejoin": a station that is already registered gets a new key only within 30 minutes after the
+ * team allows it (after its memory was erased or its firmware reinstalled), so a copied enroll secret
+ * cannot take over this station. A refused attempt is shown here and on the Security page.
+ */
+function Rejoin({ device, onChanged }) {
+  const { toast } = useUi();
+  const [busy, setBusy] = useState(false);
+  const now = Date.now();
+  const until = device.rejoin_until && new Date(device.rejoin_until).getTime() > now ? device.rejoin_until : null;
+  const asked = device.rejoin_requested_at;
+  const allow = async () => {
+    setBusy(true);
+    try {
+      await api.allowRejoin(device.id);
+      await onChanged?.();
+      toast('Allowed for 30 minutes. The station joins again by itself within a minute.');
+    } catch (err) {
+      toast(err.message, { tone: 'danger' });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="rejoin">
+      <h3>Join again</h3>
+      {asked && !until && (
+        <p className="rejoin-asked" role="status">
+          <Icon name="alert" size={16} /> This station asked to join again at {fmtClock(asked)}. Allow it only if your team
+          erased its memory or reinstalled its firmware; otherwise check the Security page.
+        </p>
+      )}
+      {until ? (
+        <p className="muted small">Allowed until {fmtClock(until)}. The station joins again by itself within a minute, and the permission then ends.</p>
+      ) : (
+        <p className="muted small">
+          Only needed after the station's memory was erased or its firmware reinstalled. Without it, a registered station
+          cannot get a new key, so a copied enroll secret cannot take this station over.
+        </p>
+      )}
+      <button type="button" className="btn" onClick={allow} disabled={busy}>
+        {busy ? 'Allowing…' : until ? 'Allow 30 more minutes' : 'Allow to rejoin (30 min)'}
+      </button>
+    </div>
+  );
+}
+

@@ -11,8 +11,12 @@ export const config = {
   port: Number(env.PORT ?? 4000),
   databaseUrl: env.DATABASE_URL ?? 'postgres://ginhawa:ginhawa@localhost:5432/ginhawa',
   jwtSecret: env.JWT_SECRET ?? DEV_SECRET,
-  jwtExpiresIn: env.JWT_EXPIRES_IN ?? '7d',
-  corsOrigin: env.CORS_ORIGIN ?? '*',
+  // Team sign-ins end after 12 hours (and when the passcode changes, or with "sign out everywhere").
+  jwtExpiresIn: env.JWT_EXPIRES_IN ?? '12h',
+  // Other web origins allowed to call the API from a browser. The website and the Android app (which
+  // opens the website) use the server's own address; the list covers an older APK that carries its
+  // own screens (https://localhost or capacitor://localhost). "*" allows any origin.
+  corsOrigin: env.CORS_ORIGIN ?? 'https://localhost,capacitor://localhost,http://localhost',
   // Optional: serve HTTPS directly from Node (when not running behind the Caddy proxy).
   tlsKeyFile: env.TLS_KEY_FILE,
   tlsCertFile: env.TLS_CERT_FILE,

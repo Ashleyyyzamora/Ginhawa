@@ -7,6 +7,7 @@ import DeviceSettings from './pages/DeviceSettings.jsx';
 import Alerts from './pages/Alerts.jsx';
 import Settings from './pages/Settings.jsx';
 import AdminLogin from './pages/AdminLogin.jsx';
+import Security from './pages/Security.jsx';
 import ConnectServer from './components/ConnectServer.jsx';
 import { needsServer } from './api.js';
 
@@ -23,6 +24,7 @@ export default function App() {
           <Route path="alerts" element={<Alerts />} />
           <Route path="settings" element={<Settings />} />
           <Route path="admin" element={<AdminLogin />} />
+          <Route path="security" element={<Security />} />
           <Route path="account" element={<Navigate to="/settings" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>

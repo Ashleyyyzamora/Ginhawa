@@ -14,3 +14,14 @@ export function usePageTint(level) {
     };
   }, [level]);
 }
+
+/** A page drawn on the sky colour instead of the sheet (e.g. Admin login): <html data-page="sky">. */
+export function usePageMode(mode) {
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.page = mode;
+    return () => {
+      delete root.dataset.page;
+    };
+  }, [mode]);
+}

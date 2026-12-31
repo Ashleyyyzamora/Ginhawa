@@ -5,9 +5,9 @@ export function AqiDisc({ reading, size = 'md' }) {
   const level = reading?.level;
   const value = reading?.aqi ?? '—';
   return (
-    <div className={`aqi-disc aqi-${size} lvl-${level ?? 'none'}`} aria-label={`AQI ${value}, ${levelInfo(level).label}`}>
+    <div className={`aqi-disc aqi-${size} lvl-${level ?? 'none'}`} aria-label={`Air quality ${value}, ${levelInfo(level).label}`}>
       <span className="aqi-value">{value}</span>
-      <span className="aqi-unit">AQI</span>
+      <span className="aqi-unit">Air</span>
     </div>
   );
 }

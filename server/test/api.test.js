@@ -9,6 +9,7 @@ const dbUrl = process.env.TEST_DATABASE_URL;
 // No user accounts: the team manages stations with a passcode; devices enroll with a team secret.
 process.env.ADMIN_PASSCODE = 'team-passcode';
 process.env.ENROLL_SECRET = 'team-enroll-secret';
+process.env.LOGIN_SHARED_DELAY_MS = '0'; // the delay after many wrong passcodes from all networks
 const SECRET = process.env.ENROLL_SECRET;
 const opts = { skip: dbUrl ? false : 'set TEST_DATABASE_URL to run API tests' };
 
@@ -189,8 +190,11 @@ test('stations add themselves; viewing is public; the team manages with a passco
   const utc = new Date(cells.at(-1));
   const local = new Date(utc.getTime() + 8 * 3600e3).toISOString().replace('T', ' ').slice(0, 19);
   assert.equal(cells[0], local);
-  // VOC and NOx on the 0-10 scale the app shows: index 120 -> 2.4, index 3 -> 0.06
-  assert.deepEqual([cells[3], cells[4]], ['2.4', '0.06']);
+  // The station's first reading is the first after a start: its unsettled VOC / NOx are left out.
+  assert.deepEqual([cells[3], cells[4]], ['', '']);
+  // Later readings: VOC and NOx on the 0-10 scale the app shows (index 100 -> 2, index 1 -> 0.02).
+  const later = csv.body.split('\n').slice(2).map((l) => l.split(','));
+  assert.ok(later.some((c) => c[3] === '2' && c[4] === '0.02'));
 
   // A second station in the same place gets a distinct name
   const second = await enroll('0011223344AA');
@@ -205,7 +209,10 @@ test('stations add themselves; viewing is public; the team manages with a passco
   assert.equal(patched.body.device.name_from_gps, false);
   assert.equal(patched.body.device.pm25_threshold, 50);
 
-  // Enrolling again (e.g. after reflashing) keeps the station and issues a new key
+  // Enrolling again (e.g. after reflashing) needs the team's "Allow to rejoin"; then it keeps the station
+  // and issues a new key
+  assert.equal((await enroll('A1B2C3D4E5F6')).status, 409);
+  assert.equal((await api(`/devices/${device.id}/allow-rejoin`, { method: 'POST', token })).status, 200);
   const again = await enroll('A1B2C3D4E5F6');
   assert.equal(again.status, 200);
   assert.equal(again.body.device.id, device.id);
@@ -228,7 +235,8 @@ test('stations add themselves; viewing is public; the team manages with a passco
 
 test('buffered batch opens and resolves alerts at the readings\' own times', opts, async () => {
   const { body: created } = await enroll('BATCH0001', { name: 'Buffered' });
-  const t0 = Date.parse('2026-01-01T00:00:00Z');
+  // A batch buffered two hours ago (readings older than 48 hours are refused).
+  const t0 = Math.floor((Date.now() - 2 * 3600e3) / 60000) * 60000;
   const at = (min, pm25) => ({ recorded_at: new Date(t0 + min * 60000).toISOString(), pm25 });
   // Sent out of order on purpose.
   await api('/ingest', {
@@ -298,6 +306,147 @@ test('an out-of-range value is dropped and the rest of the reading is kept', opt
   assert.equal(after.rows[0].n, 1);
 });
 
+test('gas warm-up, readings without a time, 24-hour AQI and hourly averages', opts, async () => {
+  const token = await adminToken();
+  const { body: created } = await enroll('WARMUP1', { name: 'Warm-up check' });
+  const key = created.apiKey;
+  const id = created.device.id;
+  const at = (minAgo) => new Date(Date.now() - minAgo * 60e3).toISOString();
+  const send = (readings) => api('/ingest', { method: 'POST', deviceKey: key, body: { readings } });
+
+  // The first reading after a start keeps its particles but not its unsettled VOC / NOx; the next
+  // one (5 minutes later) keeps them; after a 25-minute gap (station off) they are left out again.
+  await send([{ recorded_at: at(60), pm25: 10, pm10: 12, voc_index: 3, nox_index: 1, temperature: 30 }]);
+  await send([{ recorded_at: at(55), pm25: 20, pm10: 22, voc_index: 105, nox_index: 1, temperature: 30 }]);
+  await send([{ recorded_at: at(30), pm25: 30, pm10: 32, voc_index: 4, nox_index: 1, temperature: 31 }]);
+  const { rows } = await pool.query(
+    'SELECT pm25, voc_index, nox_index FROM readings WHERE device_id = $1 ORDER BY recorded_at', [id]);
+  assert.deepEqual(rows.map((r) => [r.pm25, r.voc_index, r.nox_index]), [[10, null, null], [20, 105, 1], [30, null, null]]);
+
+  // A station without a clock buffers readings one cycle apart and sends them without a time: they are
+  // spaced back from the arrival time by one cycle (5 minutes) each, oldest first, not stacked together.
+  const res = await send([{ pm25: 8, pm10: 9, temperature: 30 }, { pm25: 9, pm10: 10, temperature: 30 }]);
+  assert.equal(res.status, 201);
+  const { rows: untimed } = await pool.query(
+    'SELECT pm25, recorded_at FROM readings WHERE device_id = $1 ORDER BY recorded_at DESC LIMIT 2', [id]);
+  assert.deepEqual(untimed.map((r) => r.pm25), [9, 8]);
+  assert.equal(untimed[0].recorded_at - untimed[1].recorded_at, 300e3);
+  assert.ok(Math.abs(Date.now() - untimed[0].recorded_at.getTime()) < 10e3);
+
+  // 24-hour AQI: the mean PM2.5 (15.4) and PM10 (17) of the last 24 hours -> 31 (Good), from 2 clock hours or less.
+  const { body } = await api(`/devices/${id}`, { token });
+  assert.equal(body.device.aqi_24h.records, 5);
+  assert.equal(body.device.aqi_24h.aqi, 31);
+  assert.equal(body.device.aqi_24h.category, 'Good');
+  assert.ok(body.device.aqi_24h.hours >= 1 && body.device.aqi_24h.hours <= 2);
+  // ... and it comes with each live reading.
+  const ws = new WebSocket(wsUrl);
+  await new Promise((r) => ws.on('open', r));
+  const live = nextMessage(ws, 'reading');
+  await send([{ recorded_at: new Date().toISOString(), pm25: 15.4, pm10: 17, temperature: 30 }]);
+  assert.equal((await live).aqi_24h.records, 6);
+  ws.close();
+
+  // Hourly averages: one row per clock hour with its number of records; VOC / NOx on the 0-10 scale.
+  const hourly = await api(`/devices/${id}/export.csv?bucket=1h&from=${encodeURIComponent(at(120))}`);
+  const [head, ...lines] = hourly.body.split('\n');
+  assert.ok(head.startsWith('hour_start (Asia/Manila),records,pm25,pm10,voc (0-10),nox (0-10),temperature'));
+  assert.equal(lines.reduce((n, l) => n + Number(l.split(',')[1]), 0), 6);
+  assert.ok(lines.every((l) => /^\d{4}-\d{2}-\d{2} \d{2}:00,/.test(l)));
+  const voc = lines.map((l) => l.split(',')[4]).filter(Boolean);
+  assert.deepEqual(voc, ['2.1']); // the one settled VOC reading: index 105 / 50
+});
+
+test('security limits: sign-in lockout per network, sign out everywhere, old readings, live connections', opts, async (t) => {
+  t.mock.method(console, 'log', () => {});
+  t.mock.method(console, 'warn', () => {});
+  const login = (passcode, ip) =>
+    fetch(base + '/admin/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip },
+      body: JSON.stringify({ passcode }),
+    });
+
+  // Five wrong passcodes from one network lock it for 15 minutes: each answer says how many tries are left,
+  // the last one how long login is paused ...
+  for (let i = 0; i < 5; i++) {
+    const wrong = await login('wrong', '198.51.100.7');
+    assert.equal(wrong.status, 401);
+    const body = await wrong.json();
+    assert.equal(body.tries_left, 4 - i);
+    if (i === 4) assert.ok(body.retry_after_s > 800 && body.retry_after_s <= 900);
+    else assert.equal(body.retry_after_s, undefined);
+  }
+  const locked = await login('team-passcode', '198.51.100.7');
+  assert.equal(locked.status, 429);
+  const lockedBody = await locked.json();
+  assert.match(lockedBody.error, /Too many wrong passcodes\. Try again in 1[45] minutes\./);
+  assert.ok(lockedBody.retry_after_s > 800 && lockedBody.retry_after_s <= 900);
+  assert.ok(Number(locked.headers.get('retry-after')) > 800);
+  // ... while another network can still sign in, and correct sign-ins are never counted.
+  for (let i = 0; i < 6; i++) assert.equal((await login('team-passcode', '198.51.100.8')).status, 200);
+
+  // Sign out everywhere: older sign-ins stop working, the device that asked gets a new one.
+  const first = (await (await login('team-passcode', '198.51.100.9')).json()).token;
+  await new Promise((r) => setTimeout(r, 1100)); // tokens count whole seconds
+  const second = (await (await login('team-passcode', '198.51.100.9')).json()).token;
+  await new Promise((r) => setTimeout(r, 1100));
+  const revoked = await api('/admin/logout-all', { method: 'POST', token: second });
+  assert.equal(revoked.status, 200);
+  assert.equal((await api('/admin/me', { token: first })).status, 401);
+  assert.equal((await api('/admin/me', { token: second })).status, 401);
+  assert.equal((await api('/admin/me', { token: revoked.body.token })).status, 200);
+
+  // Stay logged in: 12 more hours, up to 7 days after the passcode was typed.
+  const me = await api('/admin/me', { token: revoked.body.token });
+  assert.ok(me.body.session.can_extend);
+  assert.ok(new Date(me.body.session.expires_at) - Date.now() > 11.9 * 3600e3);
+  await new Promise((r) => setTimeout(r, 1100));
+  const renewed = await api('/admin/refresh', { method: 'POST', token: revoked.body.token });
+  assert.equal(renewed.status, 200);
+  const renewedMe = await api('/admin/me', { token: renewed.body.token });
+  assert.equal(renewedMe.body.session.signed_in_at, me.body.session.signed_in_at);
+  assert.ok(renewedMe.body.session.issued_at > me.body.session.issued_at);
+  const { signAdminToken } = await import('../src/auth.js');
+  const weekOld = signAdminToken(Math.floor(Date.now() / 1000) - 8 * 86400);
+  assert.equal((await api('/admin/refresh', { method: 'POST', token: weekOld })).status, 403);
+
+  // Readings older than 48 hours are refused (a stolen key cannot write a made-up history).
+  const { body: created } = await enroll('LIMITS1', { name: 'Limits check' });
+  const old = new Date(Date.now() - 3 * 86400e3).toISOString();
+  const res = await api('/ingest', { method: 'POST', deviceKey: created.apiKey, body: { readings: [{ recorded_at: old, pm25: 5 }] } });
+  assert.equal(res.status, 400);
+  const mixed = await api('/ingest', {
+    method: 'POST',
+    deviceKey: created.apiKey,
+    body: { readings: [{ recorded_at: old, pm25: 5 }, { recorded_at: new Date().toISOString(), pm25: 6 }] },
+  });
+  assert.equal(mixed.body.accepted, 1);
+
+  // The Security page: events with shortened addresses, and the network whose login is paused.
+  await new Promise((r) => setTimeout(r, 200));
+  const sec = await api('/admin/security', { token: renewed.body.token });
+  assert.equal(sec.status, 200);
+  const kinds = sec.body.events.map((e) => e.event);
+  for (const e of ['admin_login_failed', 'admin_login_paused', 'admin_login_locked', 'admin_login', 'admin_sessions_revoked', 'admin_session_extended', 'readings_too_old']) {
+    assert.ok(kinds.includes(e), `${e} is on the Security page`);
+  }
+  assert.equal(kinds.filter((e) => e === 'readings_too_old').length, 1, 'repeated refusals are kept once per window');
+  assert.ok(sec.body.events.every((e) => !/\.\d+$/.test(e.ip ?? '')), 'no full address is stored');
+  assert.ok(sec.body.events.some((e) => e.ip === '198.51.100.x' && e.event === 'admin_login_paused' && e.detail.count === 5));
+  assert.ok(sec.body.events.some((e) => e.event === 'readings_too_old' && e.detail.station === 'Limits check' && e.kind === 'station'));
+  assert.deepEqual(sec.body.paused.map((p) => p.ip), ['198.51.100.x']);
+  assert.ok(sec.body.session.can_extend);
+  assert.equal((await api('/admin/security')).status, 401);
+
+  // Live updates: messages over 1 kB close the connection.
+  const ws = new WebSocket(wsUrl);
+  await new Promise((r) => ws.on('open', r));
+  const closed = new Promise((r) => ws.on('close', (code) => r(code)));
+  ws.send('x'.repeat(2048));
+  assert.equal(await closed, 1009);
+});
+
 test('duty-cycled PM is carried forward; battery, network and GPS are stored', opts, async () => {
   const token = await adminToken();
   // A fixed name, so the GPS fix below does not rename it.
@@ -330,8 +479,8 @@ test('duty-cycled PM is carried forward; battery, network and GPS are stored', o
   assert.ok(body.device.location_updated_at);
   assert.equal(body.device.online, true);
 
-  // 12 minutes later without a PM measurement: too old to carry, so AQI is unknown.
-  await api('/ingest', { method: 'POST', deviceKey: key, body: at(12, {}) });
+  // Gas-only readings every 5-6 minutes; at minute 12 the PM of minute 0 is too old to carry, so AQI is unknown.
+  await api('/ingest', { method: 'POST', deviceKey: key, body: { readings: [at(6, {}), at(12, {})] } });
   ({ body } = await api(`/devices/${id}`, { token }));
   latest = body.device.latest;
   assert.equal(latest.pm25, null);
@@ -340,7 +489,7 @@ test('duty-cycled PM is carried forward; battery, network and GPS are stored', o
 
   // History keeps PM gaps as gaps (averages ignore missing values).
   const raw = await api(`/devices/${id}/readings?bucket=raw&from=${new Date(t0 - 1000).toISOString()}`, { token });
-  assert.deepEqual(raw.body.points.map((p) => p.pm25), [40, null, null]);
+  assert.deepEqual(raw.body.points.map((p) => p.pm25), [40, null, null, null]);
   const agg = await api(`/devices/${id}/readings?bucket=1h&from=${new Date(t0 - 3600e3).toISOString()}`, { token });
   assert.equal(agg.body.points.find((p) => p.pm25 != null).pm25, 40);
 
@@ -445,4 +594,62 @@ test('security events are logged, without passcodes, secrets or keys', opts, asy
   for (const secret of ['wrong-guess-123', 'not-the-enroll-secret', 'gnh_fake_device_key_123', 'team-passcode', SECRET, body.apiKey, token]) {
     assert.ok(!all.includes(secret), 'no secret in the log');
   }
+});
+
+test('wrong passcodes from many networks never lock the team out; CSV downloads and time ranges are capped', opts, async (t) => {
+  t.mock.method(console, 'log', () => {});
+  t.mock.method(console, 'warn', () => {});
+  const login = (passcode, ip) =>
+    fetch(base + '/admin/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip },
+      body: JSON.stringify({ passcode }),
+    });
+  // Outsiders on seven networks use up their five tries each (35 wrong passcodes, past the shared 30) ...
+  for (let n = 0; n < 7; n++) {
+    for (let i = 0; i < 5; i++) assert.equal((await login(`guess-${i}`, `203.0.113.${10 + n}`)).status, 401);
+  }
+  // ... yet the team, on its own network, still signs in, and each outsider network stays paused.
+  assert.equal((await login('team-passcode', '203.0.113.99')).status, 200);
+  assert.equal((await login('team-passcode', '203.0.113.10')).status, 429);
+
+  // CSV: every record for at most 31 days (the app asks for 30), hourly averages for at most a year;
+  // any time range at most 400 days.
+  const id = (await api('/devices')).body.devices[0].id;
+  const ago = (days) => encodeURIComponent(new Date(Date.now() - days * 86400e3).toISOString());
+  assert.equal((await api(`/devices/${id}/export.csv?from=${ago(30)}`)).status, 200);
+  const tooLong = await api(`/devices/${id}/export.csv?from=${ago(40)}`);
+  assert.equal(tooLong.status, 400);
+  assert.match(tooLong.body.error, /at most 31 days/);
+  assert.equal((await api(`/devices/${id}/export.csv?bucket=1h&from=${ago(200)}`)).status, 200);
+  assert.equal((await api(`/devices/${id}/export.csv?bucket=1h&from=${ago(380)}`)).status, 400);
+  assert.equal((await api(`/devices/${id}/readings?from=${ago(500)}`)).status, 400);
+});
+
+test('a registered station gets a new key only after the team allows it to rejoin', opts, async (t) => {
+  t.mock.method(console, 'log', () => {});
+  const token = await adminToken();
+  const first = await enroll('REJOIN0001', { name: 'Rejoin check' });
+  assert.equal(first.status, 201);
+  const id = first.body.device.id;
+  // Someone with the enroll secret sends this station's hardware ID: refused, and the real key keeps working.
+  for (let i = 0; i < 11; i++) assert.equal((await enroll('REJOIN0001')).status, 409);
+  assert.equal((await api('/ingest', { method: 'POST', deviceKey: first.body.apiKey, body: { pm25: 3 } })).status, 201);
+  // The team sees the request and only the team can allow it; the public never sees these fields.
+  assert.equal((await api(`/devices/${id}/allow-rejoin`, { method: 'POST' })).status, 401);
+  assert.ok((await api(`/devices/${id}`, { token })).body.device.rejoin_requested_at);
+  const pub = (await api(`/devices/${id}`)).body.device;
+  assert.ok(!('rejoin_until' in pub) && !('rejoin_requested_at' in pub) && !('chip_id' in pub));
+  const allowed = await api(`/devices/${id}/allow-rejoin`, { method: 'POST', token });
+  assert.equal(allowed.status, 200);
+  const minutes = (new Date(allowed.body.device.rejoin_until) - Date.now()) / 60000;
+  assert.ok(minutes > 29 && minutes <= 30);
+  // Within the 30 minutes it joins again, not locked out by its earlier asks, and keeps the station; once only.
+  const again = await enroll('REJOIN0001');
+  assert.equal(again.status, 200);
+  assert.equal(again.body.device.id, id);
+  assert.equal((await api('/ingest', { method: 'POST', deviceKey: first.body.apiKey, body: { pm25: 3 } })).status, 401);
+  assert.equal((await api('/ingest', { method: 'POST', deviceKey: again.body.apiKey, body: { pm25: 3 } })).status, 201);
+  assert.equal((await enroll('REJOIN0001')).status, 409);
+  assert.equal((await api(`/devices/${id}`, { method: 'DELETE', token })).status, 204);
 });

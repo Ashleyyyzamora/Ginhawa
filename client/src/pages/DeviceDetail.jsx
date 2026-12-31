@@ -6,10 +6,12 @@ import { PageHeader } from '../components/Layout.jsx';
 import MetricTile from '../components/MetricTile.jsx';
 import { HistoryChart, HourlyChart } from '../components/Charts.jsx';
 import Icon from '../components/Icon.jsx';
-import { HealthTips, HourlyStrip, StationHero, StationStatus } from '../components/StationHero.jsx';
-import { useUi } from '../components/ui.jsx';
+import { AqiBars, HealthTips, HourlyStrip, PollutantBreakdown, StationHero, StationStatus } from '../components/StationHero.jsx';
+import { Chooser, useUi } from '../components/ui.jsx';
 import { usePageTint } from '../tint.js';
-import { METRICS, aqiLevel, duration, fmtDateTime, fmtMetric, rowsShown, shownLandmark, stationState, toShown } from '../format.js';
+import {
+  aqiLevel, duration, fmtDateTime, fmtMetric, fmtTime, metricName, metricTitle, rowsShown, shownLandmark, stationState, toShown,
+} from '../format.js';
 
 const RANGES = [
   { key: '1h', label: '1H', ms: 3600e3, bucket: 'raw' },
@@ -18,12 +20,13 @@ const RANGES = [
   { key: '30d', label: '30D', ms: 30 * 86400e3, bucket: 'auto' },
 ];
 
+// Tabs and legends use plain names, with the standard code in brackets on the legend.
 const VIEWS = [
-  { key: 'pm', label: 'PM', series: [{ key: 'pm25', label: 'PM2.5', unit: 'µg/m³' }, { key: 'pm10', label: 'PM10', unit: 'µg/m³' }], threshold: 'pm25_threshold', profile: 'pm25' },
-  { key: 'voc', label: 'VOC', series: [{ key: 'voc_index', label: 'VOC (0–10)' }], threshold: 'voc_threshold', digits: 1, profile: 'voc_index' },
-  { key: 'nox', label: 'NOx', series: [{ key: 'nox_index', label: 'NOx (0–10)' }], threshold: 'nox_threshold', digits: 1, profile: 'nox_index' },
-  { key: 'gas', label: 'NO₂\u00a0·\u00a0O₃', series: [{ key: 'no2', label: 'NO₂', unit: 'µg/m³' }, { key: 'o3', label: 'O₃', unit: 'µg/m³' }] },
-  { key: 'co', label: 'CO', series: [{ key: 'co', label: 'CO', unit: 'µg/m³' }], digits: 0 },
+  { key: 'pm', label: 'Dust', series: [{ key: 'pm25', label: 'Fine dust (PM2.5)', unit: 'µg/m³' }, { key: 'pm10', label: 'Dust (PM10)', unit: 'µg/m³' }], threshold: 'pm25_threshold', profile: 'pm25' },
+  { key: 'voc', label: 'Fumes', series: [{ key: 'voc_index', label: 'Chemical fumes (VOC), 0–10' }], threshold: 'voc_threshold', digits: 1, profile: 'voc_index' },
+  { key: 'nox', label: 'Exhaust', series: [{ key: 'nox_index', label: 'Exhaust gases (NOx), 0–10' }], threshold: 'nox_threshold', digits: 1, profile: 'nox_index' },
+  { key: 'gas', label: 'NO₂\u00a0·\u00a0O₃', series: [{ key: 'no2', label: 'Nitrogen dioxide (NO₂)', unit: 'µg/m³' }, { key: 'o3', label: 'Ozone (O₃)', unit: 'µg/m³' }] },
+  { key: 'co', label: 'CO', series: [{ key: 'co', label: 'Carbon monoxide (CO)', unit: 'µg/m³' }], digits: 0 },
   { key: 'temp', label: 'Temp', series: [{ key: 'temperature', label: 'Temperature', unit: '°C' }] },
   { key: 'rh', label: 'Humidity', series: [{ key: 'humidity', label: 'Humidity', unit: '%' }], digits: 0 },
 ];
@@ -47,6 +50,7 @@ export default function DeviceDetail() {
   const [profile, setProfile] = useState(null);
   const [alerts, setAlerts] = useState([]);
   const [hourly, setHourly] = useState(null);
+  const [choosing, setChoosing] = useState(false); // the CSV chooser is open
 
   useEffect(() => {
     setPoints(null);
@@ -102,12 +106,14 @@ export default function DeviceDetail() {
 
   const spanMs = useMemo(() => range.ms, [range]);
 
-  const exportCsv = async () => {
+  // hourly: the average of each hour (to compare with hourly data such as CLENRO's), else every record.
+  const exportCsv = async (hourly = false) => {
     try {
       const from = new Date(Date.now() - 30 * 86400e3).toISOString();
-      const res = await api.exportCsv(id, { from });
+      const res = await api.exportCsv(id, hourly ? { from, bucket: '1h' } : { from });
       const url = URL.createObjectURL(await res.blob());
-      const a = Object.assign(document.createElement('a'), { href: url, download: `${device.name}_readings.csv` });
+      const download = `${device.name}_${hourly ? 'hourly_averages' : 'readings'}.csv`;
+      const a = Object.assign(document.createElement('a'), { href: url, download });
       a.click();
       URL.revokeObjectURL(url);
       toast('CSV downloaded');
@@ -136,13 +142,20 @@ export default function DeviceDetail() {
     <>
       <PageHeader
         title={device.name}
-        subtitle={shownLandmark(device)}
         back="/"
         action={
-          device.can_manage && (
-            <Link to={`/devices/${id}/settings`} className="icon-btn" aria-label="Station settings">
+          device.can_manage ? (
+            <Link to={`/devices/${id}/settings`} className="nav-btn" aria-label="Station settings">
               <Icon name="gear" />
             </Link>
+          ) : (
+            r?.recorded_at && (
+              <span className="bar-stamp" aria-label="Latest reading">
+                {fmtTime(r.recorded_at)}
+                <br />
+                {new Date(r.recorded_at).toLocaleDateString('en-PH', { day: '2-digit', month: '2-digit', year: '2-digit' }).replace(/\//g, '.')}
+              </span>
+            )
           )
         }
       />
@@ -158,7 +171,11 @@ export default function DeviceDetail() {
         </section>
       ) : (
       <>
-      <StationHero reading={r} state={state} lastSeen={device.last_seen_at} now={now} />
+      <StationHero reading={r} day={device.aqi_24h} state={state} lastSeen={device.last_seen_at} now={now} landmark={shownLandmark(device)} />
+
+      <AqiBars aqi={r?.aqi} />
+
+      <PollutantBreakdown reading={r} />
 
       <StationStatus device={device} now={now} />
 
@@ -166,7 +183,10 @@ export default function DeviceDetail() {
 
       <HourlyStrip points={hourly} />
 
-      <h2 className="section-label">Readings</h2>
+      <div className="section-label-row">
+        <h2 className="section-label">Readings</h2>
+        <span className="section-hint"><Icon name="info" size={14} /> Tap a reading to learn what it means</span>
+      </div>
       <section className="tile-grid" aria-label="Latest readings">
         {TILES.filter((m) => r?.[m] != null).map((m) => (
           <MetricTile key={m} metric={m} value={r[m]} emphasis={MAIN.includes(m)} />
@@ -209,14 +229,14 @@ export default function DeviceDetail() {
         <section className="card">
           <div className="section-head">
             <h2>Busiest hours</h2>
-            <span className="muted small">Avg {METRICS[shown.profile].label}, last 7 days</span>
+            <span className="muted small">Average {metricName(shown.profile).toLowerCase()}, last 7 days</span>
           </div>
           {profile == null ? (
             <div className="chart-empty muted">Loading…</div>
           ) : profile.length === 0 ? (
             <div className="chart-empty muted">Not enough data yet.</div>
           ) : (
-            <HourlyChart hours={rowsShown(profile)} metric={shown.profile} label={METRICS[shown.profile].label} digits={shown.digits ?? 1} />
+            <HourlyChart hours={rowsShown(profile)} metric={shown.profile} label={metricName(shown.profile)} digits={shown.digits ?? 1} />
           )}
         </section>
       )}
@@ -234,7 +254,7 @@ export default function DeviceDetail() {
               <li key={a.id} className="alert-row">
                 <span className={`status-dot ${a.resolved_at ? 'off' : 'warn'}`} />
                 <div>
-                  <strong>{METRICS[a.metric].label}</strong> peaked at {fmtMetric(a.metric, a.peak_value)}
+                  <strong>{metricTitle(a.metric)}</strong> peaked at {fmtMetric(a.metric, a.peak_value)}
                   <div className="muted small">
                     {fmtDateTime(a.started_at)} · {a.resolved_at ? `lasted ${duration(a.started_at, a.resolved_at)}` : 'ongoing'}
                   </div>
@@ -251,9 +271,20 @@ export default function DeviceDetail() {
           // Android's in-app browser can't save downloads; the website can.
           <p className="muted small">To download the readings as a CSV file, open Ginhawa in a web browser.</p>
         ) : (
-          <button className="btn" onClick={exportCsv}><Icon name="download" size={18} /> Download last 30 days (CSV)</button>
+          <button className="btn btn-dark" onClick={() => setChoosing(true)}><Icon name="download" size={18} /> Download data</button>
         )}
       </section>
+      {choosing && (
+        <Chooser
+          title="Download the data"
+          subtitle="Last 30 days, as a CSV file for Excel"
+          onClose={() => setChoosing(false)}
+          options={[
+            { label: 'Every reading', hint: 'one row every 5 minutes', onPick: () => exportCsv() },
+            { label: 'Hourly averages', hint: 'to compare with hourly data', onPick: () => exportCsv(true) },
+          ]}
+        />
+      )}
       {device.forecast && (
         // Required credit for the data licences; kept small, only on this station's page.
         <p className="muted small data-credit">

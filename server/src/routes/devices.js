@@ -3,14 +3,22 @@ import { z } from 'zod';
 import { query } from '../db.js';
 import { config } from '../config.js';
 import { adminDenied, optionalAdmin } from '../auth.js';
-import { securityEvent } from '../security.js';
+import { limiter, securityEvent } from '../security.js';
 import { HttpError, isUuid } from '../http.js';
 import { METRICS } from '../readings.js';
 import { DEVICE_SELECT, serializeDevice } from '../stations.js';
 import { nameFromGps } from '../geocode.js';
+import { REJOIN_MINUTES } from './enroll.js';
 
 const BUCKETS = { '1m': 60, '5m': 300, '15m': 900, '1h': 3600, '6h': 21600, '1d': 86400 };
 const MAX_POINTS = 500;
+// Longest time range one request may ask for, so a request cannot make the database scan years of data.
+const MAX_SPAN_DAYS = 400;
+// CSV downloads (public, like all viewing): every record for at most 31 days (the app asks for 30), hourly
+// averages for at most a year, and never more than EXPORT_MAX_ROWS rows.
+const EXPORT_RAW_DAYS = 31;
+const EXPORT_HOURLY_DAYS = 366;
+const EXPORT_MAX_ROWS = 20000;
 
 // Each device is a station: `name` is where it is placed (e.g. "Barangay Carmen"),
 // `landmark` is the exact spot (e.g. "near the public market entrance").
@@ -70,6 +78,7 @@ function resolveRange(q) {
   const fromDate = from ? new Date(from) : new Date(Date.now() - 24 * 3600 * 1000);
   if (fromDate >= toDate) throw new HttpError(400, '`from` must be before `to`');
   const spanSeconds = (toDate - fromDate) / 1000;
+  if (spanSeconds > MAX_SPAN_DAYS * 86400) throw new HttpError(400, `Choose at most ${MAX_SPAN_DAYS} days`);
   let seconds = null;
   if (bucket === 'auto') {
     seconds = Object.values(BUCKETS).find((s) => spanSeconds / s <= MAX_POINTS) ?? BUCKETS['1d'];
@@ -118,9 +127,20 @@ export default function devicesRouter(realtime) {
       nameFromGps({ ...device, name_from_gps: true, ...(turnedOn && { latitude: null, longitude: null }) }, fix, realtime);
     }
     // Admin-only fields stay out of the broadcast, which goes to everyone.
-    const { can_manage, chip_id, ...shared } = updated;
+    const { can_manage, chip_id, rejoin_until, rejoin_requested_at, ...shared } = updated;
     realtime.broadcast({ type: 'device_updated', device: shared });
     res.json({ device: updated });
+  });
+
+  /**
+   * POST /devices/:id/allow-rejoin (team): for the next REJOIN_MINUTES this registered station may join
+   * again and get a new key (after its memory was erased or its firmware reinstalled). Used once.
+   */
+  router.post('/:id/allow-rejoin', async (req, res) => {
+    const device = await loadManagedDevice(req);
+    await query('UPDATE devices SET rejoin_until = now() + make_interval(mins => $2) WHERE id = $1', [device.id, REJOIN_MINUTES]);
+    securityEvent(req, 'station_rejoin_allowed', { station: device.name, minutes: REJOIN_MINUTES });
+    res.json({ device: serializeDevice(await loadDevice(req), true) });
   });
 
   /** DELETE /devices/:id?block=true  — block=true also stops that device from joining again. */
@@ -190,23 +210,63 @@ export default function devicesRouter(realtime) {
   const ON_TEN = { voc_index: 'voc (0-10)', nox_index: 'nox (0-10)' };
   const exportColumn = (m) => (ON_TEN[m] ? `round((${m} / 50.0)::numeric, 2)::float8 AS ${m}` : m);
 
-  /** GET /devices/:id/export.csv?from&to — raw readings for analysis in Excel / Python. */
-  router.get('/:id/export.csv', async (req, res) => {
+  // Decimals of the hourly averages (VOC / NOx are on the 0–10 scale).
+  const HOURLY_DECIMALS = { voc_index: 2, nox_index: 2, battery_voltage: 2, battery_current: 3 };
+  const hourlyColumn = (m) => {
+    const avg = ON_TEN[m] ? `avg(${m}) / 50.0` : `avg(${m})`;
+    return `round((${avg})::numeric, ${HOURLY_DECIMALS[m] ?? 1})::float8 AS ${m}`;
+  };
+
+  /**
+   * GET /devices/:id/export.csv?from&to[&bucket=1h] — raw readings for analysis in Excel / Python, or with
+   * bucket=1h the hourly averages (the mean of the records of each clock hour, with their number), which
+   * line up with hourly data such as CLENRO's.
+   */
+  // CSV files are the heaviest requests: 30 per 10 minutes from one network.
+  const downloads = limiter({
+    event: 'export_rate_limited',
+    message: 'Too many downloads. Try again in {minutes}.',
+    windowMs: 10 * 60 * 1000,
+    limit: 30,
+  });
+
+  router.get('/:id/export.csv', downloads, async (req, res) => {
     const device = await loadDevice(req);
     const { fromDate, toDate } = resolveRange({ ...req.query, bucket: 'raw' });
+    const hourly = req.query.bucket === '1h';
+    const maxDays = hourly ? EXPORT_HOURLY_DAYS : EXPORT_RAW_DAYS;
+    if (toDate - fromDate > maxDays * 86400e3 + 10 * 60e3) {
+      throw new HttpError(400, `Choose at most ${maxDays} days ${hourly ? 'of hourly averages' : 'of readings'}`);
+    }
+    const safeName = device.name.replace(/[^a-z0-9-_]+/gi, '_');
+    if (hourly) {
+      const { rows } = await query(
+        `SELECT to_char(date_trunc('hour', recorded_at AT TIME ZONE $4), 'YYYY-MM-DD HH24:MI') AS hour_local,
+                count(*)::int AS records,
+                ${EXPORT_METRICS.map(hourlyColumn).join(', ')} FROM readings
+         WHERE device_id = $1 AND recorded_at >= $2 AND recorded_at < $3 GROUP BY 1 ORDER BY 1 LIMIT $5`,
+        [device.id, fromDate, toDate, config.timezone, EXPORT_MAX_ROWS],
+      );
+      const header = [`hour_start (${config.timezone})`, 'records', ...EXPORT_METRICS.map((m) => ON_TEN[m] ?? m)].join(',');
+      const lines = rows.map((r) =>
+        [r.hour_local, r.records, ...EXPORT_METRICS.map((m) => (r[m] == null ? '' : r[m]))].join(','),
+      );
+      res.type('text/csv').attachment(`${safeName}_hourly_averages.csv`).send([header, ...lines].join('\n'));
+      return;
+    }
     // Local (station) time first, as "YYYY-MM-DD HH:MM:SS" so Excel reads it as a date and time;
     // the UTC timestamp is kept as the last column.
     const { rows } = await query(
       `SELECT recorded_at, to_char(recorded_at AT TIME ZONE $4, 'YYYY-MM-DD HH24:MI:SS') AS local_time,
               ${EXPORT_METRICS.map(exportColumn).join(', ')} FROM readings
-       WHERE device_id = $1 AND recorded_at >= $2 AND recorded_at < $3 ORDER BY recorded_at`,
-      [device.id, fromDate, toDate, config.timezone],
+       WHERE device_id = $1 AND recorded_at >= $2 AND recorded_at < $3 ORDER BY recorded_at LIMIT $5`,
+      [device.id, fromDate, toDate, config.timezone, EXPORT_MAX_ROWS],
     );
     const header = [`local_time (${config.timezone})`, ...EXPORT_METRICS.map((m) => ON_TEN[m] ?? m), 'recorded_at_utc'].join(',');
     const lines = rows.map((r) =>
       [r.local_time, ...EXPORT_METRICS.map((m) => (r[m] == null ? '' : r[m])), r.recorded_at.toISOString()].join(','),
     );
-    const filename = `${device.name.replace(/[^a-z0-9-_]+/gi, '_')}_readings.csv`;
+    const filename = `${safeName}_readings.csv`;
     res.type('text/csv').attachment(filename).send([header, ...lines].join('\n'));
   });
 
